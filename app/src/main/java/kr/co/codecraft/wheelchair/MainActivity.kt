@@ -282,7 +282,7 @@ class MainActivity : AppCompatActivity() {
         }else{
             runOnUiThread {
                 loadingDialog.dismiss()
-                if (!useSearching && !isLoop)Toast.makeText(this@MainActivity, "ip 확인 필요", Toast.LENGTH_SHORT).show()
+                if (!useSearching && !isLoop)Toast.makeText(this@MainActivity, "ip 및 로봇상태 확인 필요", Toast.LENGTH_SHORT).show()
                 else if (!useSearching) Toast.makeText(this@MainActivity, "검색 중지", Toast.LENGTH_SHORT).show()
                 else if(isLoop) Toast.makeText(this@MainActivity, "웹서버 검색 실패! 서버상태 확인 필요", Toast.LENGTH_SHORT).show()
                 count = 0
