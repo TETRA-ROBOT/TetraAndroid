@@ -2,13 +2,11 @@ package kr.co.codecraft.wheelchair
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
+import android.content.*
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Icon
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Network
@@ -22,6 +20,8 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.text.Editable
+import android.text.TextWatcher
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -29,18 +29,17 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.WebSettings
 import android.webkit.WebView
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.TextView
-import android.widget.Toast
+import android.widget.*
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AlertDialog
 import androidx.core.app.ActivityCompat
 import kr.co.codecraft.wheelchair.databinding.ActivityMainBinding
+import kr.co.codecraft.wheelchair.databinding.AlertdialogEdittextBinding
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
 import java.lang.AssertionError
+import java.lang.Thread.sleep
 import java.net.*
 import java.util.*
 
@@ -50,9 +49,12 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var tetraChromeClient: TetraChromeClient
     private lateinit var loadingDialog: AlertDialog
+    private lateinit var choiceDialog: AlertDialog
 
     private val port = 80
     private var count = 0
+
+    private var useSearching = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,15 +62,23 @@ class MainActivity : AppCompatActivity() {
         _binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(_binding.root)
 
+        val ip = PreferenceHelper.serverIp(this)
+
         loadingDialog = setProgressDialog(this, "웹서버 검색중.. 자동으로 연결됩니다.")
+        choiceDialog = setChoiceDialog(this, ip)
+        choiceDialog.show()
 
         initWebView()
 
-        if(PreferenceHelper.serverIp(this).isEmpty())
+/*
+        if(ip.isEmpty())
             findServerIp()
         else {
-            healthCheck(PreferenceHelper.serverIp(this))
+            healthCheck(ip)
         }
+*/
+
+
 
         if(!hasRecordPermission()){
             requestRecordPermission()
@@ -215,11 +225,12 @@ class MainActivity : AppCompatActivity() {
         val ipArray = myIp?.split(".")
         if(ipArray != null) {
             val serverIp = "${ipArray[0]}.${ipArray[1]}.${ipArray[2]}.${++count}"
-            healthCheck(serverIp)
+            useSearching = true
+            healthCheck(serverIp, true)
         }
     }
 
-    private fun healthCheck(ip: String){
+    private fun healthCheck(ip: String, isLoop: Boolean){
         LogUtil.e("checkIP = $ip")
         loadingDialog.dismiss()
         loadingDialog = setProgressDialog(this, "웹서버 검색중.. 자동으로 연결됩니다. $ip").apply {
@@ -242,23 +253,23 @@ class MainActivity : AppCompatActivity() {
                         }
                     }else{
                         LogUtil.e("code = ${response.code()}, message = ${response.message()}")
-                        retry(ip)
+                        retry(ip, isLoop)
                     }
                 }else{
-                    retry(ip)
+                    retry(ip, isLoop)
                 }
             }
 
             override fun onFailure(call: Call<Void>, t: Throwable) {
                 LogUtil.e("onFailure t = ${t.localizedMessage} url = ${call.request().url()}")
 
-                retry(ip)
+                retry(ip, isLoop)
             }
 
         })
     }
 
-    private fun retry(ip: String){
+    private fun retry(ip: String, isLoop: Boolean){
         if(!loadingDialog.isShowing){
             runOnUiThread {
                 loadingDialog.show()
@@ -266,12 +277,17 @@ class MainActivity : AppCompatActivity() {
         }
         val ipArray = ip.split(".")
         val serverIp = "${ipArray[0]}.${ipArray[1]}.${ipArray[2]}.${++count}"
-        if (count < 255) {
-            healthCheck(serverIp)
+        if (count < 255 && isLoop && useSearching) {
+            healthCheck(serverIp, true)
         }else{
             runOnUiThread {
                 loadingDialog.dismiss()
-                Toast.makeText(this@MainActivity, "웹서버 검색 실패! 서버상태 확인 필요", Toast.LENGTH_SHORT).show()
+                if (!useSearching && !isLoop)Toast.makeText(this@MainActivity, "ip 확인 필요", Toast.LENGTH_SHORT).show()
+                else if (!useSearching) Toast.makeText(this@MainActivity, "검색 중지", Toast.LENGTH_SHORT).show()
+                else if(isLoop) Toast.makeText(this@MainActivity, "웹서버 검색 실패! 서버상태 확인 필요", Toast.LENGTH_SHORT).show()
+                count = 0
+                useSearching = false
+                choiceDialog.show()
             }
         }
     }
@@ -357,6 +373,83 @@ class MainActivity : AppCompatActivity() {
         return ipAddress
     }
 
+    fun checkEtRange(et: EditText) : Boolean{
+        return if (et.text.isNotEmpty()){
+            if (Integer.parseInt(et.text.toString()) > 255) {
+                et.setText(et.text.substring(0, et.length() - 1))
+                et.setSelection(et.length())
+                et.requestFocus()
+                false
+            }else{
+                et.clearFocus()
+                true
+            }
+        } else false
+    }
+
+    fun setChoiceDialog(context: Context, ip:String): AlertDialog {
+        val llPadding = 30
+        val ll = LinearLayout(context)
+        ll.orientation = LinearLayout.HORIZONTAL
+        ll.setPadding(llPadding, llPadding, llPadding, llPadding)
+        ll.gravity = Gravity.CENTER
+
+        val builderItem = AlertdialogEdittextBinding.inflate(layoutInflater)
+        val editText1 = builderItem.etIp1
+        val editText2 = builderItem.etIp2
+        val editText3 = builderItem.etIp3
+        val editText4 = builderItem.etIp4
+
+        if(ip.isNotEmpty()){
+            val ipArray = ip.split(".")
+            editText1.setText(ipArray[0])
+            editText2.setText(ipArray[1])
+            editText3.setText(ipArray[2])
+            editText4.setText(ipArray[3])
+        }
+
+        editText1.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {
+            }
+            override fun onTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {
+                if(s!!.length>=3) editText2.requestFocus()
+            }
+            override fun afterTextChanged(s: Editable?) {
+                checkEtRange(editText2)
+            }
+        })
+
+        ll.addView(builderItem.root)
+
+        val builder = AlertDialog.Builder(context)
+        builder.setTitle("로봇 IP 연결")
+        builder.setCancelable(false)
+        // builder.setMessage("test: $ip")
+        builder.setView(ll)
+        builder.setNeutralButton("자동 검색 후 연결") { dialogInterface: DialogInterface, i: Int ->
+            findServerIp()
+        }
+        builder.setPositiveButton("수동 IP 연결") { dialogInterface: DialogInterface, i: Int ->
+            if(checkEtRange(editText1) && checkEtRange(editText2) && checkEtRange(editText3) && checkEtRange(editText4)){
+                healthCheck("${editText1.text}.${editText2.text}.${editText3.text}.${editText4.text}",false)
+            }else{
+                healthCheck("0.0.0.0",false)
+            }
+        }
+
+
+        val dialog = builder.create()
+        val window = dialog.window
+        if (window != null) {
+            val layoutParams = WindowManager.LayoutParams()
+            layoutParams.copyFrom(dialog.window?.attributes)
+            layoutParams.width = LinearLayout.LayoutParams.WRAP_CONTENT
+            layoutParams.height = LinearLayout.LayoutParams.WRAP_CONTENT
+            dialog.window?.attributes = layoutParams
+        }
+        return dialog
+    }
+
     fun setProgressDialog(context: Context, message:String): AlertDialog {
         val llPadding = 30
         val ll = LinearLayout(context)
@@ -380,7 +473,7 @@ class MainActivity : AppCompatActivity() {
         llParam.gravity = Gravity.CENTER
         val tvText = TextView(context)
         tvText.text = message
-        tvText.setTextColor(Color.parseColor("#000000"))
+        tvText.setTextColor(Color.parseColor("#777777"))
         tvText.textSize = 20.toFloat()
         tvText.layoutParams = llParam
 
@@ -388,8 +481,10 @@ class MainActivity : AppCompatActivity() {
         ll.addView(tvText)
 
         val builder = AlertDialog.Builder(context)
+        builder.setTitle("자동 검색 연결")
         builder.setCancelable(false)
         builder.setView(ll)
+        builder.setNegativeButton("자동 연결 취소", negativeButtonClick)
 
         val dialog = builder.create()
         val window = dialog.window
@@ -401,6 +496,10 @@ class MainActivity : AppCompatActivity() {
             dialog.window?.attributes = layoutParams
         }
         return dialog
+    }
+
+    val negativeButtonClick = { dialogInterface: DialogInterface, i: Int ->
+        useSearching = false
     }
 
     private fun hasRecordPermission(): Boolean{

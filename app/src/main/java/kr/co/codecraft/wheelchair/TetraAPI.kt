@@ -73,7 +73,7 @@ interface TetraAPI{
                 // Install the all-trusting trust manager
                 val sslContext = SSLContext.getInstance("SSL")
                 sslContext.init(null, trustAllCerts, SecureRandom())
-                // Create an ssl socket factory with our all-trusting manager
+                // Create a ssl socket factory with our all-trusting manager
                 val sslSocketFactory = sslContext.socketFactory
                 val trustManagerFactory: TrustManagerFactory =
                     TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
