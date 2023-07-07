@@ -64,7 +64,7 @@ class MainActivity : AppCompatActivity() {
 
         val ip = PreferenceHelper.serverIp(this)
 
-        loadingDialog = setProgressDialog(this, "웹서버 검색중.. 자동으로 연결됩니다.")
+        loadingDialog = setProgressDialog(this, "Searching for a web server. You will be connected automatically.")
         choiceDialog = setChoiceDialog(this, ip)
         choiceDialog.show()
 
@@ -160,7 +160,7 @@ class MainActivity : AppCompatActivity() {
                     SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "ERROR_RECOGNIZER_BUSY"
                     SpeechRecognizer.ERROR_SERVER -> "ERROR_SERVER"
                     SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "ERROR_SPEECH_TIMEOUT"
-                    else -> "기타 에러 errorCode = $p0"
+                    else -> "Other errors errorCode = $p0"
                 }
 
                 runOnUiThread {
@@ -233,7 +233,7 @@ class MainActivity : AppCompatActivity() {
     private fun healthCheck(ip: String, isLoop: Boolean){
         LogUtil.e("checkIP = $ip")
         loadingDialog.dismiss()
-        loadingDialog = setProgressDialog(this, "웹서버 검색중.. 자동으로 연결됩니다. $ip").apply {
+        loadingDialog = setProgressDialog(this, "Searching for a web server. You will be connected automatically. $ip").apply {
             window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         }
@@ -282,9 +282,9 @@ class MainActivity : AppCompatActivity() {
         }else{
             runOnUiThread {
                 loadingDialog.dismiss()
-                if (!useSearching && !isLoop)Toast.makeText(this@MainActivity, "ip 및 로봇상태 확인 필요", Toast.LENGTH_SHORT).show()
-                else if (!useSearching) Toast.makeText(this@MainActivity, "검색 중지", Toast.LENGTH_SHORT).show()
-                else if(isLoop) Toast.makeText(this@MainActivity, "웹서버 검색 실패! 서버상태 확인 필요", Toast.LENGTH_SHORT).show()
+                if (!useSearching && !isLoop)Toast.makeText(this@MainActivity, "Need to check IP and robot status", Toast.LENGTH_SHORT).show()
+                else if (!useSearching) Toast.makeText(this@MainActivity, "Stop searching", Toast.LENGTH_SHORT).show()
+                else if(isLoop) Toast.makeText(this@MainActivity, "Web server search failed! Need to check server status", Toast.LENGTH_SHORT).show()
                 count = 0
                 useSearching = false
                 choiceDialog.show()
@@ -422,14 +422,14 @@ class MainActivity : AppCompatActivity() {
         ll.addView(builderItem.root)
 
         val builder = AlertDialog.Builder(context)
-        builder.setTitle("로봇 IP 연결")
+        builder.setTitle("Connecting a Robot IP")
         builder.setCancelable(false)
         // builder.setMessage("test: $ip")
         builder.setView(ll)
-        builder.setNeutralButton("자동 검색 후 연결") { dialogInterface: DialogInterface, i: Int ->
+        builder.setNeutralButton("Connect after auto-discovery") { dialogInterface: DialogInterface, i: Int ->
             findServerIp()
         }
-        builder.setPositiveButton("수동 IP 연결") { dialogInterface: DialogInterface, i: Int ->
+        builder.setPositiveButton("Manual IP connection") { dialogInterface: DialogInterface, i: Int ->
             if(checkEtRange(editText1) && checkEtRange(editText2) && checkEtRange(editText3) && checkEtRange(editText4)){
                 healthCheck("${editText1.text}.${editText2.text}.${editText3.text}.${editText4.text}",false)
             }else{
@@ -481,10 +481,10 @@ class MainActivity : AppCompatActivity() {
         ll.addView(tvText)
 
         val builder = AlertDialog.Builder(context)
-        builder.setTitle("자동 검색 연결")
+        builder.setTitle("Connecting autodiscovery")
         builder.setCancelable(false)
         builder.setView(ll)
-        builder.setNegativeButton("자동 연결 취소", negativeButtonClick)
+        builder.setNegativeButton("Automatic disconnection", negativeButtonClick)
 
         val dialog = builder.create()
         val window = dialog.window
