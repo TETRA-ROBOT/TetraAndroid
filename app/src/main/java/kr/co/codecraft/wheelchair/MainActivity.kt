@@ -426,10 +426,10 @@ class MainActivity : AppCompatActivity() {
         builder.setCancelable(false)
         // builder.setMessage("test: $ip")
         builder.setView(ll)
-        builder.setNeutralButton("Connect after auto-discovery") { dialogInterface: DialogInterface, i: Int ->
+        builder.setNeutralButton("Auto Connection") { dialogInterface: DialogInterface, i: Int ->
             findServerIp()
         }
-        builder.setPositiveButton("Manual IP connection") { dialogInterface: DialogInterface, i: Int ->
+        builder.setPositiveButton("Manual Connection") { dialogInterface: DialogInterface, i: Int ->
             if(checkEtRange(editText1) && checkEtRange(editText2) && checkEtRange(editText3) && checkEtRange(editText4)){
                 healthCheck("${editText1.text}.${editText2.text}.${editText3.text}.${editText4.text}",false)
             }else{
