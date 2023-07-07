@@ -1,4 +1,4 @@
-package kr.co.codecraft.wheelchair
+package com.hyulim_networks.tetra
 
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -19,6 +19,6 @@ class ExampleInstrumentedTest {
     fun useAppContext() {
         // Context of the app under test.
         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("kr.co.codecraft.wheelchair", appContext.packageName)
+        assertEquals("com.hyulim_networks.tetra", appContext.packageName)
     }
 }

@@ -1,4 +1,4 @@
-package kr.co.codecraft.wheelchair
+package com.hyulim_networks.tetra
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -6,15 +6,7 @@ import android.content.*
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.Icon
 import android.media.AudioManager
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
-import android.net.NetworkRequest
-import android.net.wifi.WifiInfo
-import android.net.wifi.WifiManager
-import android.os.Build
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.speech.RecognitionListener
@@ -30,16 +22,14 @@ import android.view.WindowManager
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.widget.*
-import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AlertDialog
 import androidx.core.app.ActivityCompat
-import kr.co.codecraft.wheelchair.databinding.ActivityMainBinding
-import kr.co.codecraft.wheelchair.databinding.AlertdialogEdittextBinding
+import com.hyulim_networks.tetra.databinding.ActivityMainBinding
+import com.hyulim_networks.tetra.databinding.AlertdialogEdittextBinding
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
 import java.lang.AssertionError
-import java.lang.Thread.sleep
 import java.net.*
 import java.util.*
 

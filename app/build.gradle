@@ -7,7 +7,7 @@ android {
     compileSdk 30
 
     defaultConfig {
-        applicationId "kr.co.codecraft.wheelchair"
+        applicationId "com.hyulim_networks.tetra"
         minSdk 26
         targetSdk 30
         versionCode 1

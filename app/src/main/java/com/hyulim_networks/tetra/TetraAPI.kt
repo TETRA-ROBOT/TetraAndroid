@@ -1,4 +1,4 @@
-package kr.co.codecraft.wheelchair
+package com.hyulim_networks.tetra
 
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -6,7 +6,6 @@ import retrofit2.Call
 import retrofit2.Retrofit
 import retrofit2.http.*
 import java.lang.Exception
-import java.lang.RuntimeException
 import java.security.KeyStore
 import java.security.SecureRandom
 import java.security.cert.CertificateException
@@ -20,7 +19,7 @@ interface TetraAPI{
     fun healthCheck(): Call<Void>
 
     companion object{
-        fun create(ip: String, port: Int): TetraAPI{
+        fun create(ip: String, port: Int): TetraAPI {
             val BASE_URL = "http://$ip:$port"
 
             val httpLoggingInterceptor = HttpLoggingInterceptor()

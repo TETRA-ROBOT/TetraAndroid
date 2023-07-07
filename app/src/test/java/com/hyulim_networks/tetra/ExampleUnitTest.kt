@@ -1,4 +1,4 @@
-package kr.co.codecraft.wheelchair
+package com.hyulim_networks.tetra
 
 import org.junit.Test
 
