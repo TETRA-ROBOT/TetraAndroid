@@ -221,6 +221,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun findServerIp(){
+        if (NetworkUtil.getConnectivityStatus(this@MainActivity) != 1){
+            Toast.makeText(this@MainActivity, "와이파이 확인 필요", Toast.LENGTH_SHORT).show()
+            val ip = PreferenceHelper.serverIp(this)
+            choiceDialog = setChoiceDialog(this, ip)
+            choiceDialog.show()
+            return
+        }
+
         val myIp = ipAddress()
         val ipArray = myIp?.split(".")
         if(ipArray != null) {
