@@ -26,7 +26,7 @@ android {
             variant.outputs.all {
                 def flavor = variant.name
                 def versionName = variant.versionName
-                outputFileName = "wheelchair_${flavor}_v${versionName}.apk"
+                outputFileName = "tetra_${flavor}_v${versionName}.apk"
             }
         }
     }
