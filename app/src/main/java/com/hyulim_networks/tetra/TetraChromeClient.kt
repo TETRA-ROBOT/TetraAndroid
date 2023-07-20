@@ -17,6 +17,7 @@ class TetraChromeClient(private val context: Context) : WebChromeClient() {
     override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
         val newWebView = WebView(view.context)
         newWebView.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT)
+        newWebView.settings.domStorageEnabled = true
         val transport = resultMsg.obj as WebViewTransport
         transport.webView = newWebView
         resultMsg.sendToTarget()
