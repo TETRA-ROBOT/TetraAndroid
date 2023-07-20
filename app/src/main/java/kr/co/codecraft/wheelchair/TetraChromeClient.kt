@@ -18,6 +18,7 @@ class TetraChromeClient(private val context: Context) : WebChromeClient() {
         val newWebView = WebView(view.context)
         newWebView.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT)
         val transport = resultMsg.obj as WebViewTransport
+        newWebView.settings.domStorageEnabled = true
         transport.webView = newWebView
         resultMsg.sendToTarget()
         return true
