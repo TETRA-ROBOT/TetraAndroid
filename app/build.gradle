@@ -41,6 +41,7 @@ android {
     viewBinding{
         enabled = true
     }
+    namespace 'kr.co.codecraft.wheelchair'
 }
 
 dependencies {
