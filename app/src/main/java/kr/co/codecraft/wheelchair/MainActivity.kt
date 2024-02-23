@@ -79,12 +79,13 @@ class MainActivity : AppCompatActivity() {
 */
 
 
-
+        /*
         if(!hasRecordPermission()){
             requestRecordPermission()
         }else{
             setupRecord()
         }
+        */
 
 //        val wifiManager = getSystemService(Context.WIFI_SERVICE) as WifiManager
 //
@@ -302,6 +303,7 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     private fun initWebView() {
+        WebView.setWebContentsDebuggingEnabled(true)
         tetraChromeClient = TetraChromeClient(this)
         binding.xmlWebView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         binding.xmlWebView.scrollBarStyle = WebView.SCROLLBARS_OUTSIDE_OVERLAY
@@ -329,7 +331,9 @@ class MainActivity : AppCompatActivity() {
         webSettings.displayZoomControls = false
         webSettings.setSupportZoom(true)
         webSettings.setAppCacheEnabled(true)
+        webSettings.mediaPlaybackRequiresUserGesture = false
 
+        /*
         val javascriptInterface = object : WebInterfaceListener {
             override fun startRecord() {
                 runOnUiThread {
@@ -339,6 +343,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.xmlWebView.addJavascriptInterface(TetraInterfaceListener(javascriptInterface), "wheelchair")
+        */
     }
 
     @Throws(SocketException::class)
@@ -416,6 +421,7 @@ class MainActivity : AppCompatActivity() {
             editText4.setText(ipArray[3])
         }
 
+/*
         editText1.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {
             }
@@ -426,6 +432,7 @@ class MainActivity : AppCompatActivity() {
                 checkEtRange(editText2)
             }
         })
+*/
 
         ll.addView(builderItem.root)
 
