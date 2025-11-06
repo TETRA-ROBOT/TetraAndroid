@@ -4,7 +4,7 @@
     "type": "APK",
     "kind": "Directory"
   },
-  "applicationId": "kr.co.codecraft.wheelchair",
+  "applicationId": "com.hyulimrobot.tetra",
   "variantName": "release",
   "elements": [
     {

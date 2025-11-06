@@ -13,4 +13,3 @@
 - TetraAPI.kt : 테트라 ROS 가 잘 구동하는지 확인
 - TetraChromeClient.kt : WebChromeClient 구현체(웹페이지에서 일어나는 액션들에 관한 콜백함수)
 - TetraWebViewClient.kt : WebViewClient 구현체(웹페이지를 로딩할때 생기는 콜백함수)
-- WebInterfaceListener.kt : 웹뷰와 앱간의 통신 하기 위한 메소드 정의

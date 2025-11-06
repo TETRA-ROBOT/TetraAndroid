@@ -1,4 +1,4 @@
-package kr.co.codecraft.wheelchair
+package com.hyulimrobot.tetra
 
 import android.app.Activity
 import android.content.Context
@@ -24,12 +24,7 @@ class TetraChromeClient(private val context: Context) : WebChromeClient() {
         return true
     }
 
-    override fun onProgressChanged(view: WebView?, newProgress: Int) {
-        super.onProgressChanged(view, newProgress)
-    }
-
     override fun onShowFileChooser(webView: WebView?, filePathCallback: ValueCallback<Array<Uri>>?, fileChooserParams: FileChooserParams?): Boolean {
-        //        return super.onShowFileChooser(webView, filePathCallback, fileChooserParams);
         LogUtil.d("onShowFileChooser")
         if (this.filePathCallback != null) {
             this.filePathCallback!!.onReceiveValue(null)
