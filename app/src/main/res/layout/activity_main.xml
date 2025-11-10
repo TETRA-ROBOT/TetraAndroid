@@ -19,7 +19,7 @@
 
         <TextView
             android:id="@+id/tvWifiInfo"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_alignParentStart="true"
             android:layout_alignParentTop="true"
@@ -36,6 +36,7 @@
             android:layout_alignParentTop="true"
             android:layout_margin="8dp"
             android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/rotate_app_view"
             android:src="@android:drawable/ic_menu_rotate"
             app:tint="?android:attr/textColorPrimary" />
 
@@ -50,7 +51,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:text="로봇 IP 연결"
+                android:text="@string/ip_connect"
                 android:textAppearance="@style/TextAppearance.AppCompat.Large"
                 android:layout_marginBottom="16dp"/>
 
@@ -67,7 +68,8 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:gravity="center"
-                    android:hint="192"
+                    android:autofillHints="phone"
+                    android:hint="@string/ip1"
                     android:imeOptions="actionNext"
                     android:inputType="number"
                     android:maxLength="3" />
@@ -75,7 +77,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="." />
+                    android:text="@string/point" />
 
                 <EditText
                     android:id="@+id/et_ip2"
@@ -83,7 +85,8 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:gravity="center"
-                    android:hint="168"
+                    android:autofillHints="phone"
+                    android:hint="@string/ip2"
                     android:imeOptions="actionNext"
                     android:inputType="number"
                     android:maxLength="3" />
@@ -91,7 +94,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="." />
+                    android:text="@string/point" />
 
                 <EditText
                     android:id="@+id/et_ip3"
@@ -99,7 +102,8 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:gravity="center"
-                    android:hint="1"
+                    android:autofillHints="phone"
+                    android:hint="@string/ip3"
                     android:imeOptions="actionNext"
                     android:inputType="number"
                     android:maxLength="3" />
@@ -107,7 +111,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="." />
+                    android:text="@string/point" />
 
                 <EditText
                     android:id="@+id/et_ip4"
@@ -115,7 +119,8 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:gravity="center"
-                    android:hint="1"
+                    android:autofillHints="phone"
+                    android:hint="@string/ip3"
                     android:imeOptions="actionDone"
                     android:inputType="number"
                     android:maxLength="3" />
@@ -136,7 +141,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginEnd="4dp"
-                android:text="IP 검색" />
+                android:text="@string/find_ip" />
 
             <Button
                 android:id="@+id/btn_ip_list"
@@ -146,7 +151,7 @@
                 android:layout_weight="1"
                 android:layout_marginStart="4dp"
                 android:layout_marginEnd="4dp"
-                android:text="저장된 IP" />
+                android:text="@string/saved_ip" />
 
             <Button
                 android:id="@+id/btn_connect"
@@ -155,7 +160,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginStart="4dp"
-                android:text="IP 연결" />
+                android:text="@string/ip_connect" />
 
         </LinearLayout>
     </RelativeLayout>
