@@ -13,3 +13,45 @@
 - TetraAPI.kt : 테트라 ROS 가 잘 구동하는지 확인
 - TetraChromeClient.kt : WebChromeClient 구현체(웹페이지에서 일어나는 액션들에 관한 콜백함수)
 - TetraWebViewClient.kt : WebViewClient 구현체(웹페이지를 로딩할때 생기는 콜백함수)
+
+---
+
+## 릴리즈 방법
+
+이 프로젝트는 GitHub Actions를 통해 자동으로 릴리즈 APK 파일을 생성하고 GitHub 릴리즈에 업로드합니다.
+
+릴리즈를 생성하려면 다음 단계를 따르세요.
+
+1.  **버전 정보 수정**
+    *   `app/build.gradle` 파일의 `defaultConfig` 블록에서 `versionCode`와 `versionName`을 새로운 버전으로 올립니다.
+
+    ```gradle
+    defaultConfig {
+        // ...
+        versionCode 2
+        versionName "1.0.1"
+        // ...
+    }
+    ```
+
+2.  **변경사항 커밋**
+    *   수정된 `app/build.gradle` 파일과 다른 코드 변경사항을 커밋합니다.
+    ```bash
+    git add app/build.gradle
+    git commit -m "Bump version to 1.0.1"
+    ```
+
+3.  **Git 태그 생성**
+    *   `versionName`과 동일한 이름으로 `v` 접두사를 붙여 Git 태그를 생성합니다.
+    ```bash
+    git tag v1.0.1
+    ```
+
+4.  **태그 푸시**
+    *   생성한 태그를 원격 저장소(origin)로 푸시합니다. 이 명령어가 실행되면 GitHub Actions가 자동으로 시작됩니다.
+    ```bash
+    git push origin v1.0.1
+    ```
+
+5.  **릴리즈 확인**
+    *   GitHub 저장소의 **Releases** 탭으로 이동하여 워크플로우가 성공적으로 완료되었는지, 새로운 릴리즈와 `app-release.apk` 파일이 업로드되었는지 확인합니다.

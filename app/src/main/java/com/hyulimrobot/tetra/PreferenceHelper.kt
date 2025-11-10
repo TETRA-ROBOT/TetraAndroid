@@ -2,56 +2,91 @@ package com.hyulimrobot.tetra
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 
 class PreferenceHelper {
-    companion object{
+    companion object {
         private const val DEFAULT_PREF_NAME = "TETRA"
 
         private const val KEY_SERVER_IP = "serverIp"
+        private const val KEY_IS_LANDSCAPE = "isLandscape"
 
-
-        private inline fun SharedPreferences.edit(task: (SharedPreferences.Editor) -> Unit) {
-            val editor = this.edit()
-            task(editor)
-            editor.apply()
-        }
-
-        operator fun SharedPreferences.set(key: String, value: Any?) {
-            when (value) {
-                is String? -> edit { it.putString(key, value) }
-                is Int -> edit { it.putInt(key, value) }
-                is Float -> edit { it.putFloat(key, value) }
-                is Long -> edit { it.putLong(key, value) }
-                is Boolean -> edit { it.putBoolean(key, value) }
-                else -> throw UnsupportedOperationException("No implementation")
+        // 안전한 편집 헬퍼 (이름이 SharedPreferences.edit()와 충돌하지 않게 내부 확장 사용)
+        private inline fun SharedPreferences.modify(action: (SharedPreferences.Editor) -> Unit) {
+            this.edit {
+                action(this)
             }
         }
 
-        @Suppress("UNCHECKED_CAST")
-        operator fun <T> SharedPreferences.get(key: String, defaultValue: T? = null): T {
-            return when (defaultValue) {
-                is String -> getString(key, defaultValue as? String) as T
-                is Int -> getInt(key, defaultValue as? Int ?: -1) as T
-                is Boolean -> getBoolean(key, defaultValue as? Boolean ?: false) as T
-                is Float -> getFloat(key, defaultValue as? Float ?: -1f) as T
-                is Long -> getLong(key, defaultValue as? Long ?: -1) as T
-                else -> throw UnsupportedOperationException("No implementation")
-            }
+        // put overloads
+        operator fun SharedPreferences.set(key: String, value: String?) {
+            modify { it.putString(key, value) }
         }
 
-        private operator fun invoke(context: Context): SharedPreferences  =
+        operator fun SharedPreferences.set(key: String, value: Int) {
+            modify { it.putInt(key, value) }
+        }
+
+        operator fun SharedPreferences.set(key: String, value: Float) {
+            modify { it.putFloat(key, value) }
+        }
+
+        operator fun SharedPreferences.set(key: String, value: Long) {
+            modify { it.putLong(key, value) }
+        }
+
+        operator fun SharedPreferences.set(key: String, value: Boolean) {
+            modify { it.putBoolean(key, value) }
+        }
+
+        operator fun SharedPreferences.set(key: String, value: Set<String>?) {
+            modify { it.putStringSet(key, value) }
+        }
+
+        // get overloads
+        operator fun SharedPreferences.get(key: String, defaultValue: String?): String? {
+            return getString(key, defaultValue)
+        }
+
+        operator fun SharedPreferences.get(key: String, defaultValue: Int): Int {
+            return getInt(key, defaultValue)
+        }
+
+        operator fun SharedPreferences.get(key: String, defaultValue: Boolean): Boolean {
+            return getBoolean(key, defaultValue)
+        }
+
+        operator fun SharedPreferences.get(key: String, defaultValue: Float): Float {
+            return getFloat(key, defaultValue)
+        }
+
+        operator fun SharedPreferences.get(key: String, defaultValue: Long): Long {
+            return getLong(key, defaultValue)
+        }
+
+        operator fun SharedPreferences.get(key: String, defaultValue: Set<String>?): Set<String>? {
+            return getStringSet(key, defaultValue)
+        }
+
+        // SharedPreferences 인스턴스 획득
+        private operator fun invoke(context: Context): SharedPreferences =
             context.getSharedPreferences(DEFAULT_PREF_NAME, Context.MODE_PRIVATE)
 
-        fun serverIp(context: Context): String{
-            return this(context)[KEY_SERVER_IP, ""]
+        // 외부 접근 메서드 (예시)
+        fun getServerIp(context: Context): String {
+            return this(context)[KEY_SERVER_IP, ""] ?: ""
         }
 
-        fun serverIp(context: Context, value: String){
+        fun setServerIp(context: Context, value: String) {
             this(context)[KEY_SERVER_IP] = value
         }
 
+        fun getIsLandscape(context: Context): Boolean {
+            return this(context)[KEY_IS_LANDSCAPE, true]
+        }
 
-
+        fun setIsLandscape(context: Context, value: Boolean) {
+            this(context)[KEY_IS_LANDSCAPE] = value
+        }
     }
-
 }

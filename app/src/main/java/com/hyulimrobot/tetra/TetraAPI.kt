@@ -25,12 +25,13 @@ interface TetraAPI{
 
         private fun getOkHttpClient(): OkHttpClient {
             val httpLoggingInterceptor = HttpLoggingInterceptor()
-            httpLoggingInterceptor.level = HttpLoggingInterceptor.Level.BODY
+            // LogCat의 과도한 출력을 방지하기 위해 스캔 중에는 로깅을 비활성화합니다.
+            httpLoggingInterceptor.level = HttpLoggingInterceptor.Level.NONE
 
             return OkHttpClient.Builder()
-                .connectTimeout(500, TimeUnit.MILLISECONDS)
-                .readTimeout(500, TimeUnit.MILLISECONDS)
-                .writeTimeout(500, TimeUnit.MILLISECONDS)
+                .connectTimeout(5, TimeUnit.SECONDS)
+                .readTimeout(5, TimeUnit.SECONDS)
+                .writeTimeout(5, TimeUnit.SECONDS)
                 .addInterceptor(httpLoggingInterceptor)
                 .build()
         }
