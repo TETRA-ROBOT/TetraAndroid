@@ -31,7 +31,7 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           echo $RELEASE_STORE_FILE_B64 | base64 --decode > app/release.keystore
-          echo "RELEASE_STORE_FILE=app/release.keystore" >> local.properties
+          echo "RELEASE_STORE_FILE=release.keystore" >> local.properties
           echo "RELEASE_STORE_PASSWORD=$RELEASE_STORE_PASSWORD" >> local.properties
           echo "RELEASE_KEY_ALIAS=$RELEASE_KEY_ALIAS" >> local.properties
           echo "RELEASE_KEY_PASSWORD=$RELEASE_KEY_PASSWORD" >> local.properties
