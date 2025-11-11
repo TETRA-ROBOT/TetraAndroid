@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">TETRA</string>
-    <string name="saved_ip_list">저장된 IP 리스트</string>
     <string name="point">.</string>
     <string name="ip1">192</string>
     <string name="ip2">168</string>

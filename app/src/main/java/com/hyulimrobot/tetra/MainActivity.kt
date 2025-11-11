@@ -1,7 +1,9 @@
 package com.hyulimrobot.tetra
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.*
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.location.LocationManager
@@ -60,7 +62,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         checkLocationPermission()
-        
+
         initOrientation()
 
         setupIpConnectionView()
@@ -87,12 +89,12 @@ class MainActivity : AppCompatActivity() {
         updateWifiInfo()
         setupIpConnectionView() // Refresh IP list on resume
     }
-    
+
     private fun initOrientation(){
         requestedOrientation = if (PreferenceHelper.getIsLandscape(this)) {
-            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         } else {
-            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
         }
     }
 
@@ -155,8 +157,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun checkLocationPermission() {
-        if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION), locationPermissionRequestCode)
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), locationPermissionRequestCode)
         } else {
             updateWifiInfo()
         }
@@ -186,8 +188,7 @@ class MainActivity : AppCompatActivity() {
 
         var ssid: String? = null
         if (isWifiConnected) {
-            @Suppress("DEPRECATION")
-            val wifiInfo = wifiManager.connectionInfo
+            @Suppress("DEPRECATION") val wifiInfo = wifiManager.connectionInfo
             ssid = wifiInfo.ssid
         }
 
@@ -476,7 +477,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    @SuppressLint("ResourceType")
     fun setProgressDialog(context: Context, message: String): AlertDialog {
         val llPadding = 30
         val ll = LinearLayout(context).apply {

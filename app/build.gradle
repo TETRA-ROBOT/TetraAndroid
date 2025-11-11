@@ -50,8 +50,8 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 
     viewBinding{
@@ -59,7 +59,7 @@ android {
     }
 
     kotlin {
-        jvmToolchain(8) // Java 버전과 동일하게 8로 설정
+        jvmToolchain(17)
     }
 }
 
