@@ -4,8 +4,10 @@
     <string name="ip1">192</string>
     <string name="ip2">168</string>
     <string name="ip3">1</string>
-    <string name="ip_connect">로봇 IP 연결</string>
+    <string name="ip4">123</string>
+    <string name="ip_connect">IP 연결</string>
     <string name="find_ip">IP 검색</string>
     <string name="saved_ip">저장된 IP</string>
     <string name="rotate_app_view">rotate app view</string>
+    <string name="ip_connect_title">로봇 IP 연결</string>
 </resources>
