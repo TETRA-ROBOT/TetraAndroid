@@ -1,5 +1,47 @@
 <resources>
     <!-- Base application theme. -->
+    <style name="Theme.Wheelchair.NoActionBar" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <!-- Primary brand color. -->
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorPrimaryVariant">@color/primary_dark</item>
+        <item name="colorOnPrimary">@color/on_primary</item>
+        <!-- Secondary brand color. -->
+        <item name="colorSecondary">@color/accent</item>
+        <item name="colorSecondaryVariant">@color/primary_dark</item>
+        <item name="colorOnSecondary">@color/on_primary</item>
+        <!-- Status bar color. -->
+        <item name="android:statusBarColor">@color/primary_dark</item>
+        <!-- Background and surface colors -->
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:colorBackground">@color/background</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorOnBackground">@color/on_background</item>
+        <item name="colorOnSurface">@color/on_surface</item>
 
-    <style name="Theme.Wheelchair.NoActionBar" parent="Theme.MaterialComponents.DayNight.NoActionBar"/>
+        <!-- UI component colors -->
+        <item name="android:textColorPrimary">@color/on_background</item>
+        <item name="android:textColorSecondary">@color/on_surface</item>
+        <item name="android:textColorHint">@color/on_surface</item>
+        <item name="android:editTextColor">@color/on_background</item>
+
+        <!-- AlertDialog Theme -->
+        <item name="alertDialogTheme">@style/Theme.Wheelchair.AlertDialog</item>
+    </style>
+
+    <style name="Theme.Wheelchair.AlertDialog" parent="Theme.MaterialComponents.DayNight.Dialog.Alert">
+        <item name="android:windowBackground">@color/surface</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorOnSurface">@color/on_background</item>
+        <item name="colorPrimary">@color/primary</item>
+        <!-- Explicitly set all text colors to white for the dialog -->
+        <item name="android:textColorPrimary">@color/on_background</item>
+        <item name="android:textColor">@color/on_background</item>
+        <item name="android:textColorHint">@color/on_surface</item>
+        <!-- This sometimes helps with titles -->
+        <item name="android:windowTitleStyle">@style/Theme.Wheelchair.DialogTitle</item>
+    </style>
+
+    <style name="Theme.Wheelchair.DialogTitle" parent="TextAppearance.MaterialComponents.Headline6">
+        <item name="android:textColor">@color/on_background</item>
+    </style>
 </resources>

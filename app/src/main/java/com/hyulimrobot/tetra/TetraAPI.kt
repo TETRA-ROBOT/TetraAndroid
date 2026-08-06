@@ -4,20 +4,28 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Call
 import retrofit2.Retrofit
-import retrofit2.http.*
+import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.GET
 import java.util.concurrent.TimeUnit
 
-interface TetraAPI{
+data class RobotInfo(
+    val version: String?,
+    val model: String?
+)
 
-    @GET("/info")
-    fun healthCheck(): Call<Void>
+interface TetraAPI {
 
-    companion object{
-        fun create(ip: String, port: Int): TetraAPI{
-            val baseUrl = "http://$ip:$port"
+    @GET("info")
+    fun healthCheck(): Call<RobotInfo>
+
+    companion object {
+        fun create(ip: String, port: Int, useHttps: Boolean = false): TetraAPI {
+            val protocol = if (useHttps) "https" else "http"
+            val baseUrl = "$protocol://$ip:$port/"
 
             return Retrofit.Builder()
                 .baseUrl(baseUrl)
+                .addConverterFactory(GsonConverterFactory.create())
                 .client(getOkHttpClient())
                 .build()
                 .create(TetraAPI::class.java)

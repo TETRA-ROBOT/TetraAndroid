@@ -10,6 +10,10 @@ class PreferenceHelper {
 
         private const val KEY_SERVER_IP = "serverIp"
         private const val KEY_IS_LANDSCAPE = "isLandscape"
+        private const val KEY_USE_DEFAULT_WIFI_RANGE = "useDefaultWifiRange"
+        private const val KEY_CUSTOM_IP_RANGE = "customIpRange"
+        private const val KEY_USE_HTTPS = "useHttps"
+        private const val KEY_SCAN_PORT = "scanPort"
 
         // 안전한 편집 헬퍼 (이름이 SharedPreferences.edit()와 충돌하지 않게 내부 확장 사용)
         private inline fun SharedPreferences.modify(action: (SharedPreferences.Editor) -> Unit) {
@@ -87,6 +91,38 @@ class PreferenceHelper {
 
         fun setIsLandscape(context: Context, value: Boolean) {
             this(context)[KEY_IS_LANDSCAPE] = value
+        }
+
+        fun getUseDefaultWifiRange(context: Context): Boolean {
+            return this(context)[KEY_USE_DEFAULT_WIFI_RANGE, true]
+        }
+
+        fun setUseDefaultWifiRange(context: Context, value: Boolean) {
+            this(context)[KEY_USE_DEFAULT_WIFI_RANGE] = value
+        }
+
+        fun getCustomIpRange(context: Context): String {
+            return this(context)[KEY_CUSTOM_IP_RANGE, "192.168.1"] ?: "192.168.1"
+        }
+
+        fun setCustomIpRange(context: Context, value: String) {
+            this(context)[KEY_CUSTOM_IP_RANGE] = value
+        }
+
+        fun getUseHttps(context: Context): Boolean {
+            return this(context)[KEY_USE_HTTPS, false]
+        }
+
+        fun setUseHttps(context: Context, value: Boolean) {
+            this(context)[KEY_USE_HTTPS] = value
+        }
+
+        fun getScanPort(context: Context): Int {
+            return this(context)[KEY_SCAN_PORT, 80]
+        }
+
+        fun setScanPort(context: Context, value: Int) {
+            this(context)[KEY_SCAN_PORT] = value
         }
     }
 }
