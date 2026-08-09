@@ -43,7 +43,7 @@
                 android:minWidth="48dp"
                 android:minHeight="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="Settings"
+                android:contentDescription="@string/settings_description"
                 android:src="@android:drawable/ic_menu_manage"
                 app:tint="?android:attr/textColorPrimary" />
 
@@ -155,9 +155,29 @@
                     android:hint="@string/ip4"
                     android:textColor="?android:attr/textColorPrimary"
                     android:textColorHint="@color/on_surface"
-                    android:imeOptions="actionDone"
+                    android:imeOptions="actionNext"
                     android:inputType="number"
                     android:maxLength="3" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:text="@string/colon_separator" />
+
+                <EditText
+                    android:id="@+id/et_port"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:hint="@string/port_hint"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textColorHint="@color/on_surface"
+                    android:imeOptions="actionDone"
+                    android:inputType="number"
+                    android:maxLength="5" />
             </LinearLayout>
         </LinearLayout>
 

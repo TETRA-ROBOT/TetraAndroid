@@ -55,7 +55,6 @@ class MainActivity : AppCompatActivity() {
 
     private var healthCheckCall: Call<RobotInfo>? = null
 
-    private val port = 80
     private val locationPermissionRequestCode = 1001
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -104,21 +103,40 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupIpConnectionView() {
-        val ipPrefix = ipAddress().substringBeforeLast('.')
-
+        val myIp = ipAddress()
         val allSavedIps = getSavedIps()
-        val filteredIps = allSavedIps.filter { it.startsWith(ipPrefix) }.toMutableList()
+        
+        // 현재 네트워크 정보 업데이트
+        val connectivityManager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = connectivityManager.activeNetwork
+        val capabilities = connectivityManager.getNetworkCapabilities(network)
+        val isWifi = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        
+        val ipPrefix = if (isWifi && myIp.isNotEmpty()) myIp.substringBeforeLast('.') else ""
 
-        val lastConnectedIp = PreferenceHelper.getServerIp(this)
-        if (lastConnectedIp.isNotEmpty() && filteredIps.contains(lastConnectedIp)) {
-            setIpToEditText(lastConnectedIp)
-        } else if (filteredIps.isNotEmpty()) {
-            setIpToEditText(filteredIps.last())
+        // 1. 현재 대역에 맞는 IP 필터링
+        var displayIps = allSavedIps.filter { 
+            val ipPart = it.substringBefore(':')
+            ipPrefix.isNotEmpty() && ipPart.startsWith(ipPrefix) 
+        }.toMutableList()
+
+        // 2. 만약 현재 대역에 맞는게 없거나 LTE 상태라면 전체 목록 사용
+        if (displayIps.isEmpty()) {
+            displayIps = allSavedIps.toMutableList()
         }
 
-        binding.btnIpList.isEnabled = filteredIps.isNotEmpty()
+        val lastConnectedIp = PreferenceHelper.getServerIp(this)
+        if (lastConnectedIp.isNotEmpty()) {
+            setIpToEditText(lastConnectedIp)
+        } else if (displayIps.isNotEmpty()) {
+            setIpToEditText(displayIps.last())
+        }
+
+        // 저장된 IP가 하나라도 있으면 버튼 활성화
+        binding.btnIpList.isEnabled = allSavedIps.isNotEmpty()
         binding.btnIpList.setOnClickListener {
-            showSavedIpListDialog(filteredIps)
+            // 버튼 클릭 시에는 항상 전체 저장 목록을 보여주는 것이 직관적임
+            showSavedIpListDialog(allSavedIps)
         }
 
         binding.btnScan.setOnClickListener {
@@ -165,9 +183,14 @@ class MainActivity : AppCompatActivity() {
         val editText2 = binding.etIp2
         val editText3 = binding.etIp3
         val editText4 = binding.etIp4
+        val editPort = binding.etPort
+        
         if (checkEtRange(editText1) && checkEtRange(editText2) && checkEtRange(editText3) && checkEtRange(editText4)) {
             val ip = "${editText1.text}.${editText2.text}.${editText3.text}.${editText4.text}"
-            healthCheck(ip)
+            val portText = editPort.text.toString()
+            val connectionPort = if (portText.isNotEmpty()) portText.toInt() else 80
+            
+            healthCheck(ip, connectionPort)
         } else {
             Toast.makeText(this, "IP 주소를 올바르게 입력해주세요.", Toast.LENGTH_SHORT).show()
         }
@@ -211,27 +234,28 @@ class MainActivity : AppCompatActivity() {
 
         ssid = ssid?.removeSurrounding("\"")
 
-        if (!ssid.isNullOrEmpty() && ssid != "<unknown ssid>") {
+        if (!ssid.isNullOrEmpty() && (ssid != "<unknown ssid>")) {
             val ip = ipAddress()
-            "WiFi: $ssid ($ip)".also { binding.tvWifiInfo.text = it }
+            binding.tvWifiInfo.text = getString(R.string.wifi_info, ssid, ip)
         } else {
-            "wifi 연결 없음".also { binding.tvWifiInfo.text = it }
+            binding.tvWifiInfo.text = getString(R.string.wifi_no_connection)
         }
     }
 
-    private fun openWebView(ip: String) {
-        binding.xmlWebView.loadUrl("http://$ip:$port")
+    private fun openWebView(ip: String, port: Int) {
+        val useHttps = PreferenceHelper.getUseHttps(this)
+        val protocol = if (useHttps) "https" else "http"
+        binding.xmlWebView.loadUrl("$protocol://$ip:$port")
         binding.ipSection.visibility = View.GONE
     }
 
-    private fun healthCheck(ip: String) {
-        val loading = setProgressDialog(this, "서버에 연결하는 중... $ip")
+    private fun healthCheck(ip: String, port: Int) {
+        val loading = setProgressDialog(this, getString(R.string.connecting_server, "$ip:$port"))
         loading.show()
 
-        val scanPort = PreferenceHelper.getScanPort(this)
         val useHttps = PreferenceHelper.getUseHttps(this)
 
-        val api = TetraAPI.create(ip, scanPort, useHttps)
+        val api = TetraAPI.create(ip, port, useHttps)
         healthCheckCall = api.healthCheck()
         healthCheckCall?.enqueue(object : Callback<RobotInfo> {
             override fun onResponse(call: Call<RobotInfo>, response: Response<RobotInfo>) {
@@ -239,14 +263,16 @@ class MainActivity : AppCompatActivity() {
                 loading.dismiss()
                 if (response.isSuccessful && response.code() == 200) {
                     LogUtil.d("success")
-                    PreferenceHelper.setServerIp(this@MainActivity, ip)
-                    addSavedIp(ip)
+                    // IP와 포트를 함께 저장
+                    val fullAddress = "$ip:$port"
+                    PreferenceHelper.setServerIp(this@MainActivity, fullAddress)
+                    addSavedIp(fullAddress)
                     runOnUiThread {
-                        openWebView(ip)
+                        openWebView(ip, port)
                     }
                 } else {
                     LogUtil.e("code = ${response.code()}, message = ${response.message()}")
-                    Toast.makeText(this@MainActivity, "연결 실패: IP 주소와 로봇 상태를 확인하세요.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, getString(R.string.error_connection_failed), Toast.LENGTH_SHORT).show()
                 }
             }
 
@@ -255,7 +281,7 @@ class MainActivity : AppCompatActivity() {
                 if (!call.isCanceled) {
                     loading.dismiss()
                     LogUtil.e("onFailure t = ${t.localizedMessage} url = ${call.request().url}")
-                    Toast.makeText(this@MainActivity, "연결 실패: 네트워크 상태를 확인하세요.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, getString(R.string.error_network_failed), Toast.LENGTH_SHORT).show()
                 }
             }
         })
@@ -302,9 +328,9 @@ class MainActivity : AppCompatActivity() {
                 if (response.isSuccessful && response.code() == 200) {
                     val info = response.body()
                     val displayText = if (info?.model != null) {
-                        "$ip  :  ${info.version} - ${info.model}"
+                        "$ip:$scanPort  :  ${info.version} - ${info.model}"
                     } else {
-                        ip
+                        "$ip:$scanPort"
                     }
 
                     runOnUiThread {
@@ -329,14 +355,14 @@ class MainActivity : AppCompatActivity() {
     private fun updateScanProgress() {
         runOnUiThread {
             scanCompletedCount++
-            "검색 중... ($scanCompletedCount/254)".also { progressText?.text = it }
+            progressText?.text = getString(R.string.scanning_progress, scanCompletedCount)
             progressBar?.progress = scanCompletedCount
 
             if (scanCompletedCount == 254) {
                 progressBar?.visibility = View.GONE
-                progressText?.text = "검색 완료"
+                progressText?.text = getString(R.string.scan_completed)
                 if (foundIps.isEmpty()) {
-                    foundIps.add("없음")
+                    foundIps.add(getString(R.string.none))
                     ipListAdapter.notifyDataSetChanged()
                 }
             }
@@ -350,7 +376,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showIpScanResultDialog() {
         foundIps.clear()
-        // 커스텀 레이아웃을 사용하여 글자색을 흰색으로 지정
+        // 커스텀 어댑터를 사용하여 글자색 및 리소스 처리
         ipListAdapter = object : ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, foundIps) {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 val view = super.getView(position, convertView, parent)
@@ -367,7 +393,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         progressText = TextView(this).apply {
-            "검색 중... (0/254)".also { text = it }
+            text = getString(R.string.scanning_progress, 0)
             setPadding(0, 0, 0, 20)
             setTextColor(resources.getColor(R.color.on_background, null))
         }
@@ -382,7 +408,7 @@ class MainActivity : AppCompatActivity() {
         listView.adapter = ipListAdapter
         listView.setOnItemClickListener { _, _, position, _ ->
             val selectedItem = foundIps[position]
-            if (selectedItem != "없음") {
+            if (selectedItem != getString(R.string.none)) {
                 val selectedIp = selectedItem.split(" ").first()
                 setIpToEditText(selectedIp)
                 ipScanDialog?.dismiss()
@@ -391,9 +417,9 @@ class MainActivity : AppCompatActivity() {
         ll.addView(listView)
 
         val builder = AlertDialog.Builder(this)
-            .setTitle("검색된 IP 목록")
+            .setTitle(getString(R.string.scan_result_title))
             .setView(ll)
-            .setNegativeButton("닫기") { dialog, _ -> dialog.dismiss() }
+            .setNegativeButton(getString(R.string.close)) { dialog, _ -> dialog.dismiss() }
 
         ipScanDialog = builder.create()
         ipScanDialog?.setOnDismissListener { cancelIpScan() }
@@ -410,27 +436,38 @@ class MainActivity : AppCompatActivity() {
                 val tvIp = view.findViewById<TextView>(R.id.tv_saved_ip)
                 val btnDelete = view.findViewById<ImageButton>(R.id.btn_delete_ip)
                 
-                val ip = getItem(position) ?: ""
-                tvIp.text = ip
+                val rawIp = getItem(position) ?: ""
                 
-                // 항목 클릭 시 IP 입력창에 입력 (부모 뷰의 클릭 이벤트와 별도로 처리하거나 전체 뷰에 리스너 설정)
+                // 표시용 텍스트 가공 (예: 192.168.1.100:80 -> 192.168.1.100  :  80)
+                val formattedText = if (rawIp.contains(":")) {
+                    rawIp.replace(":", "  :  ")
+                } else {
+                    "$rawIp  :  80"
+                }
+                tvIp.text = formattedText
+                
                 view.setOnClickListener {
-                    setIpToEditText(ip)
+                    setIpToEditText(rawIp)
                     savedIpListDialog?.dismiss()
                 }
                 
                 btnDelete.setOnClickListener {
-                    removeSavedIp(ip)
-                    savedIpListDialog?.dismiss()
-                    // 삭제 후 갱신된 리스트로 다시 열기
-                    val updatedIps = getSavedIps()
-                    val filteredIps = updatedIps.filter { it.startsWith(ipAddress().substringBeforeLast('.')) }
-                    if (filteredIps.isNotEmpty()) {
-                        showSavedIpListDialog(filteredIps)
-                    } else {
-                        binding.btnIpList.isEnabled = false
-                    }
-                    Toast.makeText(this@MainActivity, "삭제되었습니다.", Toast.LENGTH_SHORT).show()
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle(getString(R.string.delete_ip_title))
+                        .setMessage(getString(R.string.delete_ip_message, rawIp))
+                        .setPositiveButton(getString(R.string.delete)) { _, _ ->
+                            removeSavedIp(rawIp)
+                            savedIpListDialog?.dismiss()
+                            val updatedIps = getSavedIps()
+                            if (updatedIps.isNotEmpty()) {
+                                showSavedIpListDialog(updatedIps)
+                            } else {
+                                binding.btnIpList.isEnabled = false
+                            }
+                            Toast.makeText(this@MainActivity, getString(R.string.deleted_message), Toast.LENGTH_SHORT).show()
+                        }
+                        .setNegativeButton(getString(R.string.cancel), null)
+                        .show()
                 }
                 
                 return view
@@ -439,26 +476,31 @@ class MainActivity : AppCompatActivity() {
 
         val listView = ListView(this).apply {
             setBackgroundColor(getThemeColor())
-            divider = null // 커스텀 레이아웃을 쓰므로 구분선 제거 가능
+            divider = null
         }
         listView.adapter = ipListAdapter
 
         val builder = AlertDialog.Builder(this)
-            .setTitle("저장된 IP 목록")
+            .setTitle(getString(R.string.saved_ip_list_title))
             .setView(listView)
-            .setNegativeButton("닫기") { dialog, _ -> dialog.dismiss() }
+            .setNegativeButton(getString(R.string.close)) { dialog, _ -> dialog.dismiss() }
 
         savedIpListDialog = builder.create()
         savedIpListDialog?.show()
     }
 
-    private fun setIpToEditText(ip: String) {
+    private fun setIpToEditText(ipWithPort: String) {
+        val parts = ipWithPort.split(":")
+        val ip = parts[0]
+        val port = if (parts.size > 1) parts[1] else "80"
+        
         val ipArray = ip.split(".")
         if (ipArray.size == 4) {
             binding.etIp1.setText(ipArray[0])
             binding.etIp2.setText(ipArray[1])
             binding.etIp3.setText(ipArray[2])
             binding.etIp4.setText(ipArray[3])
+            binding.etPort.setText(port)
         }
     }
 
@@ -519,19 +561,20 @@ class MainActivity : AppCompatActivity() {
     fun checkEtRange(et: EditText): Boolean {
         return if (et.text.isNotEmpty()) {
             try {
-                if (Integer.parseInt(et.text.toString()) > 255) {
-                    et.error = "255 이하로 입력"
+                val value = Integer.parseInt(et.text.toString())
+                if (value > 255) {
+                    et.error = getString(R.string.error_ip_range)
                     false
                 } else {
                     et.error = null
                     true
                 }
             } catch (_: NumberFormatException) {
-                et.error = "숫자만 입력"
+                et.error = getString(R.string.error_number_only)
                 false
             }
         } else {
-            et.error = "필수 입력"
+            et.error = getString(R.string.error_required)
             false
         }
     }
@@ -624,7 +667,7 @@ class MainActivity : AppCompatActivity() {
         val textColor = resources.getColor(R.color.on_background, null)
 
         val cbDefaultRange = CheckBox(this).apply {
-            text = "기본 와이파이 대역 검색"
+            text = getString(R.string.settings_default_range)
             isChecked = PreferenceHelper.getUseDefaultWifiRange(this@MainActivity)
             setTextColor(textColor)
         }
@@ -665,11 +708,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         customIpLayout.addView(etRange1, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        customIpLayout.addView(TextView(this).apply { text = "."; setTextColor(textColor) })
+        customIpLayout.addView(TextView(this).apply { text = getString(R.string.point); setTextColor(textColor) })
         customIpLayout.addView(etRange2, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        customIpLayout.addView(TextView(this).apply { text = "."; setTextColor(textColor) })
+        customIpLayout.addView(TextView(this).apply { text = getString(R.string.point); setTextColor(textColor) })
         customIpLayout.addView(etRange3, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        customIpLayout.addView(TextView(this).apply { text = ".0/24"; setTextColor(textColor) })
+        customIpLayout.addView(TextView(this).apply { text = getString(R.string.subnet_suffix); setTextColor(textColor) })
 
         ll.addView(customIpLayout)
 
@@ -680,7 +723,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val cbHttps = CheckBox(this).apply {
-            text = "HTTPS 사용"
+            text = getString(R.string.settings_https)
             isChecked = PreferenceHelper.getUseHttps(this@MainActivity)
             setTextColor(textColor)
         }
@@ -691,7 +734,7 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, 20, 0, 0)
         }
-        portLayout.addView(TextView(this).apply { text = "검색 포트: "; setTextColor(textColor) })
+        portLayout.addView(TextView(this).apply { text = getString(R.string.settings_port_label); setTextColor(textColor) })
         val etPort = EditText(this).apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
             setText(PreferenceHelper.getScanPort(this@MainActivity).toString())
@@ -701,9 +744,9 @@ class MainActivity : AppCompatActivity() {
         ll.addView(portLayout)
 
         AlertDialog.Builder(this)
-            .setTitle("검색 설정")
+            .setTitle(getString(R.string.settings_title))
             .setView(ll)
-            .setPositiveButton("확인") { _, _ ->
+            .setPositiveButton(getString(R.string.confirm)) { _, _ ->
                 PreferenceHelper.setUseDefaultWifiRange(this, cbDefaultRange.isChecked)
                 val customRange = "${etRange1.text}.${etRange2.text}.${etRange3.text}"
                 PreferenceHelper.setCustomIpRange(this, customRange)
@@ -714,7 +757,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 updateWifiInfo()
             }
-            .setNegativeButton("취소", null)
+            .setNegativeButton(getString(R.string.cancel), null)
             .show()
     }
 
