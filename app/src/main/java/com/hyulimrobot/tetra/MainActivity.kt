@@ -34,6 +34,7 @@ import java.util.*
 import kotlin.collections.ArrayList
 import androidx.core.view.isGone
 import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
@@ -153,6 +154,10 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnSettings.setOnClickListener {
             showSettingsDialog()
+        }
+
+        binding.btnGithub.setOnClickListener {
+            openGithub()
         }
 
         binding.etIp4.setOnEditorActionListener { _, actionId, _ ->
@@ -654,6 +659,15 @@ class MainActivity : AppCompatActivity() {
                 layoutParams.height = LinearLayout.LayoutParams.WRAP_CONTENT
                 it.attributes = layoutParams
             }
+        }
+    }
+
+    private fun openGithub() {
+        val intent = Intent(Intent.ACTION_VIEW, getString(R.string.github_url).toUri())
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "브라우저를 찾을 수 없습니다.", Toast.LENGTH_SHORT).show()
         }
     }
 

@@ -38,6 +38,8 @@
     <string name="error_connection_failed">연결 실패: IP 주소와 로봇 상태를 확인하세요.</string>
     <string name="error_network_failed">연결 실패: 네트워크 상태를 확인하세요.</string>
     <string name="settings_description">설정</string>
+    <string name="github_description">GitHub</string>
+    <string name="github_url">https://github.com/TETRA-ROBOT</string>
     <string name="port_hint">80</string>
     <string name="colon_separator"> : </string>
     <string name="subnet_suffix">.0/24</string>

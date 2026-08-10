@@ -48,6 +48,17 @@
                 app:tint="?android:attr/textColorPrimary" />
 
             <ImageButton
+                android:id="@+id/btn_github"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/github_description"
+                android:src="@android:drawable/ic_menu_info_details"
+                app:tint="?android:attr/textColorPrimary" />
+
+            <ImageButton
                 android:id="@+id/btn_orientation"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
