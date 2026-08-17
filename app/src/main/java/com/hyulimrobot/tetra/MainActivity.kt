@@ -117,7 +117,8 @@ class MainActivity : AppCompatActivity() {
 
         // 1. 현재 대역에 맞는 IP 필터링
         var displayIps = allSavedIps.filter { 
-            val ipPart = it.substringBefore(':')
+            // protocol://ip:port 형식에서 ip 추출
+            val ipPart = it.substringAfter("://").substringBefore(':')
             ipPrefix.isNotEmpty() && ipPart.startsWith(ipPrefix) 
         }.toMutableList()
 
@@ -268,8 +269,9 @@ class MainActivity : AppCompatActivity() {
                 loading.dismiss()
                 if (response.isSuccessful && response.code() == 200) {
                     LogUtil.d("success")
-                    // IP와 포트를 함께 저장
-                    val fullAddress = "$ip:$port"
+                    // IP, 포트, 프로토콜을 함께 저장
+                    val protocol = if (useHttps) "https" else "http"
+                    val fullAddress = "$protocol://$ip:$port"
                     PreferenceHelper.setServerIp(this@MainActivity, fullAddress)
                     addSavedIp(fullAddress)
                     runOnUiThread {
@@ -332,10 +334,11 @@ class MainActivity : AppCompatActivity() {
             override fun onResponse(call: Call<RobotInfo>, response: Response<RobotInfo>) {
                 if (response.isSuccessful && response.code() == 200) {
                     val info = response.body()
+                    val protocol = if (useHttps) "https" else "http"
                     val displayText = if (info?.model != null) {
-                        "$ip:$scanPort  :  ${info.version} - ${info.model}"
+                        "$protocol://$ip:$scanPort  :  ${info.version} - ${info.model}"
                     } else {
-                        "$ip:$scanPort"
+                        "$protocol://$ip:$scanPort"
                     }
 
                     runOnUiThread {
@@ -443,11 +446,19 @@ class MainActivity : AppCompatActivity() {
                 
                 val rawIp = getItem(position) ?: ""
                 
-                // 표시용 텍스트 가공 (예: 192.168.1.100:80 -> 192.168.1.100  :  80)
-                val formattedText = if (rawIp.contains(":")) {
-                    rawIp.replace(":", "  :  ")
+                // 표시용 텍스트 가공 (예: http://192.168.1.100:80 -> http://192.168.1.100  :  80)
+                val formattedText = if (rawIp.contains("://")) {
+                    val protocol = rawIp.substringBefore("://")
+                    val address = rawIp.substringAfter("://")
+                    if (address.contains(":")) {
+                        "$protocol://${address.replace(":", "  :  ")}"
+                    } else {
+                        "$protocol://$address  :  80"
+                    }
+                } else if (rawIp.contains(":")) {
+                    "http://${rawIp.replace(":", "  :  ")}"
                 } else {
-                    "$rawIp  :  80"
+                    "http://$rawIp  :  80"
                 }
                 tvIp.text = formattedText
                 
@@ -494,8 +505,18 @@ class MainActivity : AppCompatActivity() {
         savedIpListDialog?.show()
     }
 
-    private fun setIpToEditText(ipWithPort: String) {
-        val parts = ipWithPort.split(":")
+    private fun setIpToEditText(fullAddress: String) {
+        // 프로토콜 처리 (http:// or https://)
+        val useHttps = fullAddress.startsWith("https://")
+        PreferenceHelper.setUseHttps(this, useHttps)
+        
+        val addressWithoutProtocol = if (fullAddress.contains("://")) {
+            fullAddress.substringAfter("://")
+        } else {
+            fullAddress
+        }
+        
+        val parts = addressWithoutProtocol.split(":")
         val ip = parts[0]
         val port = if (parts.size > 1) parts[1] else "80"
         
