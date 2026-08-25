@@ -14,6 +14,7 @@ class PreferenceHelper {
         private const val KEY_CUSTOM_IP_RANGE = "customIpRange"
         private const val KEY_USE_HTTPS = "useHttps"
         private const val KEY_SCAN_PORT = "scanPort"
+        private const val KEY_THEME_MODE = "themeMode"
 
         // 안전한 편집 헬퍼 (이름이 SharedPreferences.edit()와 충돌하지 않게 내부 확장 사용)
         private inline fun SharedPreferences.modify(action: (SharedPreferences.Editor) -> Unit) {
@@ -123,6 +124,14 @@ class PreferenceHelper {
 
         fun setScanPort(context: Context, value: Int) {
             this(context)[KEY_SCAN_PORT] = value
+        }
+
+        fun getThemeMode(context: Context): Int {
+            return this(context)[KEY_THEME_MODE, 0]
+        }
+
+        fun setThemeMode(context: Context, value: Int) {
+            this(context)[KEY_THEME_MODE] = value
         }
     }
 }

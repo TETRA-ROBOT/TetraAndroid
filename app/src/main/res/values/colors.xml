@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#D32F2F</color>
-    <color name="primary_dark">#B71C1C</color>
-    <color name="accent">#FF5252</color>
-    <color name="background">#333333</color>
-    <color name="surface">#424242</color>
+    <!-- Light Theme (Mint & Orange & White) -->
+    <color name="primary">#00C896</color> <!-- Mint -->
+    <color name="primary_dark">#00A078</color> <!-- Darker Mint -->
+    <color name="accent">#FFA500</color> <!-- Orange -->
+    <color name="background">#FFFFFF</color> <!-- White -->
+    <color name="surface">#F5F5F5</color> <!-- Off white -->
     <color name="on_primary">#FFFFFF</color>
-    <color name="on_background">#FFFFFF</color>
-    <color name="on_surface">#999999</color> <!-- Clearer grey for hints -->
+    <color name="on_background">#000000</color> <!-- Black text on white bg -->
+    <color name="on_surface">#666666</color>
 </resources>

@@ -25,6 +25,7 @@ import android.webkit.WebView
 import android.widget.*
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatDelegate
 import com.hyulimrobot.tetra.databinding.ActivityMainBinding
 import retrofit2.Call
 import retrofit2.Callback
@@ -59,6 +60,7 @@ class MainActivity : AppCompatActivity() {
     private val locationPermissionRequestCode = 1001
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        applyThemeMode()
         super.onCreate(savedInstanceState)
 
         _binding = ActivityMainBinding.inflate(layoutInflater)
@@ -701,6 +703,50 @@ class MainActivity : AppCompatActivity() {
 
         val textColor = resources.getColor(R.color.on_background, null)
 
+        // 테마 설정 섹션
+        ll.addView(TextView(this).apply {
+            text = getString(R.string.settings_theme_title)
+            setTextColor(textColor)
+            textSize = 18f
+            setPadding(0, 0, 0, 10)
+        })
+
+        val rgTheme = RadioGroup(this).apply {
+            orientation = RadioGroup.VERTICAL
+            setPadding(0, 0, 0, 30)
+        }
+
+        val rbSystem = RadioButton(this).apply {
+            text = getString(R.string.theme_system)
+            id = View.generateViewId()
+            setTextColor(textColor)
+            buttonTintList = android.content.res.ColorStateList.valueOf(textColor)
+        }
+        val rbLight = RadioButton(this).apply {
+            text = getString(R.string.theme_light)
+            id = View.generateViewId()
+            setTextColor(textColor)
+            buttonTintList = android.content.res.ColorStateList.valueOf(textColor)
+        }
+        val rbDark = RadioButton(this).apply {
+            text = getString(R.string.theme_dark)
+            id = View.generateViewId()
+            setTextColor(textColor)
+            buttonTintList = android.content.res.ColorStateList.valueOf(textColor)
+        }
+
+        rgTheme.addView(rbSystem)
+        rgTheme.addView(rbLight)
+        rgTheme.addView(rbDark)
+
+        when (PreferenceHelper.getThemeMode(this)) {
+            1 -> rbLight.isChecked = true
+            2 -> rbDark.isChecked = true
+            else -> rbSystem.isChecked = true
+        }
+
+        ll.addView(rgTheme)
+
         val cbDefaultRange = CheckBox(this).apply {
             text = getString(R.string.settings_default_range)
             isChecked = PreferenceHelper.getUseDefaultWifiRange(this@MainActivity)
@@ -782,6 +828,18 @@ class MainActivity : AppCompatActivity() {
             .setTitle(getString(R.string.settings_title))
             .setView(ll)
             .setPositiveButton(getString(R.string.confirm)) { _, _ ->
+                val selectedThemeMode = when (rgTheme.checkedRadioButtonId) {
+                    rbLight.id -> 1
+                    rbDark.id -> 2
+                    else -> 0
+                }
+                
+                val currentThemeMode = PreferenceHelper.getThemeMode(this)
+                if (currentThemeMode != selectedThemeMode) {
+                    PreferenceHelper.setThemeMode(this, selectedThemeMode)
+                    applyThemeMode()
+                }
+
                 PreferenceHelper.setUseDefaultWifiRange(this, cbDefaultRange.isChecked)
                 val customRange = "${etRange1.text}.${etRange2.text}.${etRange3.text}"
                 PreferenceHelper.setCustomIpRange(this, customRange)
@@ -800,6 +858,16 @@ class MainActivity : AppCompatActivity() {
         val typedValue = TypedValue()
         theme.resolveAttribute(com.google.android.material.R.attr.colorSurface, typedValue, true)
         return typedValue.data
+    }
+
+    private fun applyThemeMode() {
+        val themeMode = PreferenceHelper.getThemeMode(this)
+        val mode = when (themeMode) {
+            1 -> AppCompatDelegate.MODE_NIGHT_NO
+            2 -> AppCompatDelegate.MODE_NIGHT_YES
+            else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+        }
+        AppCompatDelegate.setDefaultNightMode(mode)
     }
 
 
