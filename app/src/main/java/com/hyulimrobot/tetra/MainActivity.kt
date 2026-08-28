@@ -39,6 +39,7 @@ import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+// R import is not needed if package is same
 
 class MainActivity : AppCompatActivity() {
     private lateinit var _binding: ActivityMainBinding
@@ -58,6 +59,15 @@ class MainActivity : AppCompatActivity() {
     private var healthCheckCall: Call<RobotInfo>? = null
 
     private val locationPermissionRequestCode = 1001
+
+    private var currentTutorialStep = 0
+    private val tutorialSteps = listOf(
+        R.id.top_bar to R.string.tutorial_step1,
+        R.id.center_layout to R.string.tutorial_step2,
+        R.id.btn_scan to R.string.tutorial_step3,
+        R.id.btn_ip_list to R.string.tutorial_step3_1,
+        R.id.btn_connect to R.string.tutorial_step4
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         applyThemeMode()
@@ -161,6 +171,22 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnGithub.setOnClickListener {
             openGithub()
+        }
+
+        binding.btnTutorial.setOnClickListener {
+            startTutorial()
+        }
+
+        binding.btnTutorialClose.setOnClickListener {
+            hideTutorial()
+        }
+
+        binding.btnTutorialNext.setOnClickListener {
+            nextTutorial()
+        }
+
+        binding.btnTutorialPrev.setOnClickListener {
+            prevTutorial()
         }
 
         binding.etIp4.setOnEditorActionListener { _, actionId, _ ->
@@ -858,6 +884,75 @@ class MainActivity : AppCompatActivity() {
         val typedValue = TypedValue()
         theme.resolveAttribute(com.google.android.material.R.attr.colorSurface, typedValue, true)
         return typedValue.data
+    }
+
+    private fun startTutorial() {
+        currentTutorialStep = 0
+        binding.tutorialLayout.visibility = View.VISIBLE
+        updateTutorialStep()
+    }
+
+    private fun hideTutorial() {
+        binding.tutorialLayout.visibility = View.GONE
+    }
+
+    private fun nextTutorial() {
+        if (currentTutorialStep < tutorialSteps.size - 1) {
+            currentTutorialStep++
+            updateTutorialStep()
+        } else {
+            hideTutorial()
+        }
+    }
+
+    private fun prevTutorial() {
+        if (currentTutorialStep > 0) {
+            currentTutorialStep--
+            updateTutorialStep()
+        }
+    }
+
+    private fun updateTutorialStep() {
+        val (viewId, textResId) = tutorialSteps[currentTutorialStep]
+        val targetView = findViewById<View>(viewId)
+        binding.tutorialView.setTarget(targetView)
+        binding.tvTutorialText.text = getString(textResId)
+
+        // Adjust text balloon container position based on target view position
+        val location = IntArray(2)
+        targetView.getLocationInWindow(location)
+        val myLocation = IntArray(2)
+        binding.tutorialLayout.getLocationInWindow(myLocation)
+        
+        val relativeY = location[1] - myLocation[1]
+        val viewHeight = targetView.height
+        val screenHeight = resources.displayMetrics.heightPixels
+        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+        val params = binding.tutorialBalloonContainer.layoutParams as RelativeLayout.LayoutParams
+        
+        // Adjust width for landscape to prevent too long balloon
+        if (isLandscape) {
+            params.width = (resources.displayMetrics.widthPixels * 0.5).toInt()
+        } else {
+            params.width = ViewGroup.LayoutParams.WRAP_CONTENT
+        }
+
+        if (relativeY + viewHeight > screenHeight / 2) {
+            // Target is in bottom half, show text above
+            params.removeRule(RelativeLayout.ALIGN_PARENT_BOTTOM)
+            params.addRule(RelativeLayout.ALIGN_PARENT_TOP)
+            params.topMargin = (relativeY - 400).coerceAtLeast(50)
+        } else {
+            // Target is in top half, show text below
+            params.removeRule(RelativeLayout.ALIGN_PARENT_TOP)
+            params.addRule(RelativeLayout.ALIGN_PARENT_TOP) 
+            params.topMargin = relativeY + viewHeight + 50
+        }
+        binding.tutorialBalloonContainer.layoutParams = params
+
+        binding.btnTutorialPrev.visibility = if (currentTutorialStep > 0) View.VISIBLE else View.GONE
+        binding.btnTutorialNext.text = if (currentTutorialStep == tutorialSteps.size - 1) getString(R.string.close) else getString(R.string.tutorial_next)
     }
 
     private fun applyThemeMode() {

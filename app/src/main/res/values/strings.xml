@@ -44,6 +44,17 @@
     <string name="settings_description">설정</string>
     <string name="github_description">GitHub</string>
     <string name="github_url">https://github.com/TETRA-ROBOT</string>
+    <string name="tutorial_description">튜토리얼 가이드</string>
+    <string name="tutorial_close">닫기</string>
+    <string name="tutorial_prev">이전</string>
+    <string name="tutorial_next">다음</string>
+
+    <string name="tutorial_step1">상단 바에서는 현재 연결된 Wi-Fi 정보와 각종 설정, 도움말을 확인할 수 있습니다.</string>
+    <string name="tutorial_step2">로봇의 IP 주소와 포트 번호를 입력하는 구역입니다. 각 칸에 숫자를 입력하세요.</string>
+    <string name="tutorial_step3">검색 버튼을 눌러 주변 대역에서 활성화된 로봇을 자동으로 찾을 수 있습니다.</string>
+    <string name="tutorial_step3_1">저장된 IP 버튼을 누르면 이전에 성공적으로 연결했던 로봇 주소 목록을 확인하고 선택할 수 있습니다.</string>
+    <string name="tutorial_step4">연결 버튼을 누르면 입력한 주소의 로봇과 통신을 시작하고 제어 화면으로 이동합니다.</string>
+
     <string name="port_hint">80</string>
     <string name="colon_separator"> : </string>
     <string name="subnet_suffix">.0/24</string>
