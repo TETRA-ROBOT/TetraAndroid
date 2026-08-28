@@ -39,6 +39,9 @@ import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import kotlinx.coroutines.*
+import androidx.lifecycle.lifecycleScope
+
 // R import is not needed if package is same
 
 class MainActivity : AppCompatActivity() {
@@ -70,8 +73,10 @@ class MainActivity : AppCompatActivity() {
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        applyThemeMode()
         super.onCreate(savedInstanceState)
+        
+        // Activity 레벨에서도 확실히 테마 적용 (recreate 시 필요)
+        applyThemeMode()
 
         _binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -103,7 +108,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        updateWifiInfo()
+        updateWifiInfo(showSettings = false) // Don't force settings on every resume
         setupIpConnectionView() // Refresh IP list on resume
     }
 
@@ -116,41 +121,43 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupIpConnectionView() {
-        val myIp = ipAddress()
-        val allSavedIps = getSavedIps()
-        
-        // 현재 네트워크 정보 업데이트
-        val connectivityManager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = connectivityManager.activeNetwork
-        val capabilities = connectivityManager.getNetworkCapabilities(network)
-        val isWifi = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-        
-        val ipPrefix = if (isWifi && myIp.isNotEmpty()) myIp.substringBeforeLast('.') else ""
+        lifecycleScope.launch {
+            val myIp = withContext(Dispatchers.IO) { ipAddress() }
+            val allSavedIps = getSavedIps()
+            
+            // 현재 네트워크 정보 업데이트
+            val connectivityManager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+            val network = connectivityManager.activeNetwork
+            val capabilities = connectivityManager.getNetworkCapabilities(network)
+            val isWifi = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+            
+            val ipPrefix = if (isWifi && myIp.isNotEmpty()) myIp.substringBeforeLast('.') else ""
 
-        // 1. 현재 대역에 맞는 IP 필터링
-        var displayIps = allSavedIps.filter { 
-            // protocol://ip:port 형식에서 ip 추출
-            val ipPart = it.substringAfter("://").substringBefore(':')
-            ipPrefix.isNotEmpty() && ipPart.startsWith(ipPrefix) 
-        }.toMutableList()
+            // 1. 현재 대역에 맞는 IP 필터링
+            var displayIps = allSavedIps.filter { 
+                // protocol://ip:port 형식에서 ip 추출
+                val ipPart = it.substringAfter("://").substringBefore(':')
+                ipPrefix.isNotEmpty() && ipPart.startsWith(ipPrefix) 
+            }.toMutableList()
 
-        // 2. 만약 현재 대역에 맞는게 없거나 LTE 상태라면 전체 목록 사용
-        if (displayIps.isEmpty()) {
-            displayIps = allSavedIps.toMutableList()
+            // 2. 만약 현재 대역에 맞는게 없거나 LTE 상태라면 전체 목록 사용
+            if (displayIps.isEmpty()) {
+                displayIps = allSavedIps.toMutableList()
+            }
+
+            val lastConnectedIp = PreferenceHelper.getServerIp(this@MainActivity)
+            if (lastConnectedIp.isNotEmpty()) {
+                setIpToEditText(lastConnectedIp)
+            } else if (displayIps.isNotEmpty()) {
+                setIpToEditText(displayIps.last())
+            }
+
+            // 저장된 IP가 하나라도 있으면 버튼 활성화
+            binding.btnIpList.isEnabled = allSavedIps.isNotEmpty()
         }
 
-        val lastConnectedIp = PreferenceHelper.getServerIp(this)
-        if (lastConnectedIp.isNotEmpty()) {
-            setIpToEditText(lastConnectedIp)
-        } else if (displayIps.isNotEmpty()) {
-            setIpToEditText(displayIps.last())
-        }
-
-        // 저장된 IP가 하나라도 있으면 버튼 활성화
-        binding.btnIpList.isEnabled = allSavedIps.isNotEmpty()
         binding.btnIpList.setOnClickListener {
-            // 버튼 클릭 시에는 항상 전체 저장 목록을 보여주는 것이 직관적임
-            showSavedIpListDialog(allSavedIps)
+            showSavedIpListDialog(getSavedIps())
         }
 
         binding.btnScan.setOnClickListener {
@@ -231,14 +238,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun checkLocationPermission() {
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), locationPermissionRequestCode)
+        val permissions = arrayOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        )
+        if (permissions.any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) {
+            requestPermissions(permissions, locationPermissionRequestCode)
         } else {
             updateWifiInfo()
         }
     }
 
-    private fun updateWifiInfo() {
+    private fun updateWifiInfo(showSettings: Boolean = true) {
         val locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
         val isLocationEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             locationManager.isLocationEnabled
@@ -248,8 +259,10 @@ class MainActivity : AppCompatActivity() {
 
         if (!isLocationEnabled) {
             "wifi 연결 없음 (위치 서비스 비활성화)".also { binding.tvWifiInfo.text = it }
-            Toast.makeText(this, "Wi-Fi 정보를 가져오려면 위치 서비스를 활성화해야 합니다.", Toast.LENGTH_LONG).show()
-            startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            if (showSettings) {
+                Toast.makeText(this, "Wi-Fi 정보를 가져오려면 위치 서비스를 활성화해야 합니다.", Toast.LENGTH_LONG).show()
+                startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            }
             return
         }
 
@@ -269,8 +282,10 @@ class MainActivity : AppCompatActivity() {
         ssid = ssid?.removeSurrounding("\"")
 
         if (!ssid.isNullOrEmpty() && (ssid != "<unknown ssid>")) {
-            val ip = ipAddress()
-            binding.tvWifiInfo.text = getString(R.string.wifi_info, ssid, ip)
+            lifecycleScope.launch {
+                val ip = withContext(Dispatchers.IO) { ipAddress() }
+                binding.tvWifiInfo.text = getString(R.string.wifi_info, ssid, ip)
+            }
         } else {
             binding.tvWifiInfo.text = getString(R.string.wifi_no_connection)
         }
@@ -328,26 +343,28 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        val ipPrefix: String
-        if (PreferenceHelper.getUseDefaultWifiRange(this)) {
-            val myIp = ipAddress()
-            if (myIp.isEmpty()) {
-                Toast.makeText(this@MainActivity, "IP 주소를 가져올 수 없습니다.", Toast.LENGTH_SHORT).show()
-                return
+        lifecycleScope.launch {
+            val ipPrefix: String
+            if (PreferenceHelper.getUseDefaultWifiRange(this@MainActivity)) {
+                val myIp = withContext(Dispatchers.IO) { ipAddress() }
+                if (myIp.isEmpty()) {
+                    Toast.makeText(this@MainActivity, "IP 주소를 가져올 수 없습니다.", Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+                ipPrefix = myIp.substringBeforeLast('.') + "."
+            } else {
+                ipPrefix = PreferenceHelper.getCustomIpRange(this@MainActivity) + "."
             }
-            ipPrefix = myIp.substringBeforeLast('.') + "."
-        } else {
-            ipPrefix = PreferenceHelper.getCustomIpRange(this) + "."
-        }
 
-        showIpScanResultDialog()
+            showIpScanResultDialog()
 
-        cancelIpScan()
-        scanCompletedCount = 0
+            cancelIpScan()
+            scanCompletedCount = 0
 
-        for (i in 1..254) {
-            val targetIp = ipPrefix + i
-            healthCheckForScan(targetIp)
+            for (i in 1..254) {
+                val targetIp = ipPrefix + i
+                healthCheckForScan(targetIp)
+            }
         }
     }
 
@@ -577,7 +594,7 @@ class MainActivity : AppCompatActivity() {
                 useWideViewPort = true
                 defaultTextEncodingName = "UTF-8"
                 javaScriptCanOpenWindowsAutomatically = true
-                setGeolocationEnabled(true)
+                setGeolocationEnabled(PreferenceHelper.getUseGeolocation(this@MainActivity))
                 mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                 userAgentString += ";Tetra_Android"
                 
@@ -721,163 +738,98 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSettingsDialog() {
-        val ll = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(50, 40, 50, 40)
-            setBackgroundColor(getThemeColor())
+        val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(this, R.style.Theme_Wheelchair_BottomSheetDialog)
+        val dialogBinding = com.hyulimrobot.tetra.databinding.DialogSettingsBinding.inflate(layoutInflater)
+        dialog.setContentView(dialogBinding.root)
+
+        // 상태바 겹침 방지 및 에지 투 에지 설정
+        dialog.window?.let { window ->
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         }
 
-        val textColor = resources.getColor(R.color.on_background, null)
-
-        // 테마 설정 섹션
-        ll.addView(TextView(this).apply {
-            text = getString(R.string.settings_theme_title)
-            setTextColor(textColor)
-            textSize = 18f
-            setPadding(0, 0, 0, 10)
-        })
-
-        val rgTheme = RadioGroup(this).apply {
-            orientation = RadioGroup.VERTICAL
-            setPadding(0, 0, 0, 30)
+        // 상태바 높이만큼 상단 여백 추가
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(dialogBinding.root) { v, insets ->
+            val statusInsets = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+            v.updatePadding(top = statusInsets.top)
+            insets
         }
 
-        val rbSystem = RadioButton(this).apply {
-            text = getString(R.string.theme_system)
-            id = View.generateViewId()
-            setTextColor(textColor)
-            buttonTintList = android.content.res.ColorStateList.valueOf(textColor)
-        }
-        val rbLight = RadioButton(this).apply {
-            text = getString(R.string.theme_light)
-            id = View.generateViewId()
-            setTextColor(textColor)
-            buttonTintList = android.content.res.ColorStateList.valueOf(textColor)
-        }
-        val rbDark = RadioButton(this).apply {
-            text = getString(R.string.theme_dark)
-            id = View.generateViewId()
-            setTextColor(textColor)
-            buttonTintList = android.content.res.ColorStateList.valueOf(textColor)
-        }
-
-        rgTheme.addView(rbSystem)
-        rgTheme.addView(rbLight)
-        rgTheme.addView(rbDark)
-
+        // 테마 설정 초기화
         when (PreferenceHelper.getThemeMode(this)) {
-            1 -> rbLight.isChecked = true
-            2 -> rbDark.isChecked = true
-            else -> rbSystem.isChecked = true
+            1 -> dialogBinding.rbLight.isChecked = true
+            2 -> dialogBinding.rbDark.isChecked = true
+            else -> dialogBinding.rbSystem.isChecked = true
         }
 
-        ll.addView(rgTheme)
-
-        val cbDefaultRange = CheckBox(this).apply {
-            text = getString(R.string.settings_default_range)
-            isChecked = PreferenceHelper.getUseDefaultWifiRange(this@MainActivity)
-            setTextColor(textColor)
-        }
-        ll.addView(cbDefaultRange)
-
-        val customIpLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
+        // 검색 설정 초기화
+        dialogBinding.switchDefaultRange.isChecked = PreferenceHelper.getUseDefaultWifiRange(this)
         val savedIpRange = PreferenceHelper.getCustomIpRange(this).split(".")
-        val etRange1 = EditText(this).apply {
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            filters = arrayOf(android.text.InputFilter.LengthFilter(3))
-            hint = "192"
-            setText(savedIpRange.getOrNull(0) ?: "192")
-            isEnabled = !cbDefaultRange.isChecked
-            setTextColor(textColor)
-            setHintTextColor(resources.getColor(R.color.on_surface, null))
+        dialogBinding.etRange1.setText(savedIpRange.getOrNull(0) ?: "192")
+        dialogBinding.etRange2.setText(savedIpRange.getOrNull(1) ?: "168")
+        dialogBinding.etRange3.setText(savedIpRange.getOrNull(2) ?: "1")
+
+        // IP 입력 필드 활성화 상태 제어
+        val updateIpFields = { isChecked: Boolean ->
+            dialogBinding.etRange1.isEnabled = !isChecked
+            dialogBinding.etRange2.isEnabled = !isChecked
+            dialogBinding.etRange3.isEnabled = !isChecked
+            dialogBinding.layoutCustomIp.alpha = if (isChecked) 0.5f else 1.0f
         }
-        val etRange2 = EditText(this).apply {
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            filters = arrayOf(android.text.InputFilter.LengthFilter(3))
-            hint = "168"
-            setText(savedIpRange.getOrNull(1) ?: "168")
-            isEnabled = !cbDefaultRange.isChecked
-            setTextColor(textColor)
-            setHintTextColor(resources.getColor(R.color.on_surface, null))
-        }
-        val etRange3 = EditText(this).apply {
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            filters = arrayOf(android.text.InputFilter.LengthFilter(3))
-            hint = "1"
-            setText(savedIpRange.getOrNull(2) ?: "1")
-            isEnabled = !cbDefaultRange.isChecked
-            setTextColor(textColor)
-            setHintTextColor(resources.getColor(R.color.on_surface, null))
+        
+        updateIpFields(dialogBinding.switchDefaultRange.isChecked)
+        dialogBinding.switchDefaultRange.setOnCheckedChangeListener { _, isChecked ->
+            updateIpFields(isChecked)
         }
 
-        customIpLayout.addView(etRange1, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        customIpLayout.addView(TextView(this).apply { text = getString(R.string.point); setTextColor(textColor) })
-        customIpLayout.addView(etRange2, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        customIpLayout.addView(TextView(this).apply { text = getString(R.string.point); setTextColor(textColor) })
-        customIpLayout.addView(etRange3, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        customIpLayout.addView(TextView(this).apply { text = getString(R.string.subnet_suffix); setTextColor(textColor) })
+        // 앱 설정 초기화
+        dialogBinding.switchHttps.isChecked = PreferenceHelper.getUseHttps(this)
+        dialogBinding.switchGeolocation.isChecked = PreferenceHelper.getUseGeolocation(this)
+        dialogBinding.etPort.setText(PreferenceHelper.getScanPort(this).toString())
 
-        ll.addView(customIpLayout)
-
-        cbDefaultRange.setOnCheckedChangeListener { _, isChecked ->
-            etRange1.isEnabled = !isChecked
-            etRange2.isEnabled = !isChecked
-            etRange3.isEnabled = !isChecked
-        }
-
-        val cbHttps = CheckBox(this).apply {
-            text = getString(R.string.settings_https)
-            isChecked = PreferenceHelper.getUseHttps(this@MainActivity)
-            setTextColor(textColor)
-        }
-        ll.addView(cbHttps)
-
-        val portLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 20, 0, 0)
-        }
-        portLayout.addView(TextView(this).apply { text = getString(R.string.settings_port_label); setTextColor(textColor) })
-        val etPort = EditText(this).apply {
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            setText(PreferenceHelper.getScanPort(this@MainActivity).toString())
-            setTextColor(textColor)
-        }
-        portLayout.addView(etPort, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        ll.addView(portLayout)
-
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.settings_title))
-            .setView(ll)
-            .setPositiveButton(getString(R.string.confirm)) { _, _ ->
-                val selectedThemeMode = when (rgTheme.checkedRadioButtonId) {
-                    rbLight.id -> 1
-                    rbDark.id -> 2
-                    else -> 0
-                }
-                
-                val currentThemeMode = PreferenceHelper.getThemeMode(this)
-                if (currentThemeMode != selectedThemeMode) {
-                    PreferenceHelper.setThemeMode(this, selectedThemeMode)
-                    applyThemeMode()
-                }
-
-                PreferenceHelper.setUseDefaultWifiRange(this, cbDefaultRange.isChecked)
-                val customRange = "${etRange1.text}.${etRange2.text}.${etRange3.text}"
-                PreferenceHelper.setCustomIpRange(this, customRange)
-                PreferenceHelper.setUseHttps(this, cbHttps.isChecked)
-                val portStr = etPort.text.toString()
-                if (portStr.isNotEmpty()) {
-                    PreferenceHelper.setScanPort(this, portStr.toInt())
-                }
-                updateWifiInfo()
+        // 확인 버튼 처리
+        dialogBinding.btnConfirm.setOnClickListener {
+            val selectedThemeMode = when {
+                dialogBinding.rbLight.isChecked -> 1
+                dialogBinding.rbDark.isChecked -> 2
+                else -> 0
             }
-            .setNegativeButton(getString(R.string.cancel), null)
-            .show()
+
+            val currentThemeMode = PreferenceHelper.getThemeMode(this)
+            if (currentThemeMode != selectedThemeMode) {
+                PreferenceHelper.setThemeMode(this, selectedThemeMode)
+                applyThemeMode()
+                // 테마 즉시 반영을 위해 액티비티 재시작
+                recreate()
+            }
+
+            PreferenceHelper.setUseDefaultWifiRange(this, dialogBinding.switchDefaultRange.isChecked)
+            val customRange = "${dialogBinding.etRange1.text}.${dialogBinding.etRange2.text}.${dialogBinding.etRange3.text}"
+            PreferenceHelper.setCustomIpRange(this, customRange)
+            PreferenceHelper.setUseHttps(this, dialogBinding.switchHttps.isChecked)
+            PreferenceHelper.setUseGeolocation(this, dialogBinding.switchGeolocation.isChecked)
+
+            // WebView 설정 업데이트
+            binding.xmlWebView.settings.setGeolocationEnabled(dialogBinding.switchGeolocation.isChecked)
+
+            if (dialogBinding.switchGeolocation.isChecked) {
+                checkLocationPermission()
+            }
+
+            val portStr = dialogBinding.etPort.text.toString()
+            if (portStr.isNotEmpty()) {
+                PreferenceHelper.setScanPort(this, portStr.toInt())
+            }
+            updateWifiInfo()
+            dialog.dismiss()
+        }
+
+        // 취소 버튼 처리
+        dialogBinding.btnCancel.setOnClickListener {
+            dialog.dismiss()
+        }
+
+        dialog.show()
     }
 
     private fun getThemeColor(): Int {
@@ -962,7 +914,11 @@ class MainActivity : AppCompatActivity() {
             2 -> AppCompatDelegate.MODE_NIGHT_YES
             else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
         }
-        AppCompatDelegate.setDefaultNightMode(mode)
+        
+        // 현재 설정된 모드와 다를 때만 설정 (무한 루프 방지)
+        if (AppCompatDelegate.getDefaultNightMode() != mode) {
+            AppCompatDelegate.setDefaultNightMode(mode)
+        }
     }
 
 
@@ -971,10 +927,10 @@ class MainActivity : AppCompatActivity() {
 
         when (requestCode) {
             locationPermissionRequestCode -> {
-                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
                     updateWifiInfo()
                 } else {
-                    Toast.makeText(this, "Wi-Fi SSID를 가져오려면 위치 권한이 필요합니다.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Wi-Fi SSID 및 위치 정보를 가져오려면 위치 권한이 필요합니다.", Toast.LENGTH_LONG).show()
                     "wifi 연결 없음 (권한 거부됨)".also { binding.tvWifiInfo.text = it }
                 }
             }

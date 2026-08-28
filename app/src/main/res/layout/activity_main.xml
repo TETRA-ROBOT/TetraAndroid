@@ -19,7 +19,7 @@
             android:id="@+id/ip_section"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="?android:attr/colorBackground">
+            android:background="?attr/colorSurface">
 
             <LinearLayout
                 android:id="@+id/top_bar"
@@ -37,7 +37,7 @@
                     android:layout_weight="1"
                     android:minHeight="48dp"
                     android:padding="4dp"
-                    android:textColor="?android:attr/textColorPrimary"
+                    android:textColor="?attr/colorOnSurface"
                     tools:text="WiFi: MyNetwork (192.168.1.100)" />
 
                 <ImageButton
@@ -49,7 +49,7 @@
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/tutorial_description"
                     android:src="@android:drawable/ic_menu_help"
-                    app:tint="?android:attr/textColorPrimary" />
+                    app:tint="?attr/colorOnSurface" />
 
                 <ImageButton
                     android:id="@+id/btn_settings"
@@ -60,7 +60,7 @@
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/settings_description"
                     android:src="@android:drawable/ic_menu_manage"
-                    app:tint="?android:attr/textColorPrimary" />
+                    app:tint="?attr/colorOnSurface" />
 
                 <ImageButton
                     android:id="@+id/btn_github"
@@ -71,7 +71,7 @@
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/github_description"
                     android:src="@android:drawable/ic_menu_info_details"
-                    app:tint="?android:attr/textColorPrimary" />
+                    app:tint="?attr/colorOnSurface" />
 
                 <ImageButton
                     android:id="@+id/btn_orientation"
@@ -82,7 +82,7 @@
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/rotate_app_view"
                     android:src="@android:drawable/ic_menu_rotate"
-                    app:tint="?android:attr/textColorPrimary" />
+                    app:tint="?attr/colorOnSurface" />
 
             </LinearLayout>
 
@@ -118,7 +118,7 @@
                         android:gravity="center"
                         android:autofillHints="phone"
                         android:hint="@string/ip1"
-                        android:textColor="?android:attr/textColorPrimary"
+                        android:textColor="?attr/colorOnSurface"
                         android:textColorHint="@color/on_surface"
                         android:imeOptions="actionNext"
                         android:inputType="number"
@@ -127,7 +127,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="?android:attr/textColorPrimary"
+                        android:textColor="?attr/colorOnSurface"
                         android:text="@string/point" />
 
                     <EditText
@@ -139,7 +139,7 @@
                         android:gravity="center"
                         android:autofillHints="phone"
                         android:hint="@string/ip2"
-                        android:textColor="?android:attr/textColorPrimary"
+                        android:textColor="?attr/colorOnSurface"
                         android:textColorHint="@color/on_surface"
                         android:imeOptions="actionNext"
                         android:inputType="number"
@@ -148,7 +148,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="?android:attr/textColorPrimary"
+                        android:textColor="?attr/colorOnSurface"
                         android:text="@string/point" />
 
                     <EditText
@@ -160,7 +160,7 @@
                         android:gravity="center"
                         android:autofillHints="phone"
                         android:hint="@string/ip3"
-                        android:textColor="?android:attr/textColorPrimary"
+                        android:textColor="?attr/colorOnSurface"
                         android:textColorHint="@color/on_surface"
                         android:imeOptions="actionNext"
                         android:inputType="number"
@@ -169,7 +169,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="?android:attr/textColorPrimary"
+                        android:textColor="?attr/colorOnSurface"
                         android:text="@string/point" />
 
                     <EditText
@@ -181,7 +181,7 @@
                         android:gravity="center"
                         android:autofillHints="phone"
                         android:hint="@string/ip4"
-                        android:textColor="?android:attr/textColorPrimary"
+                        android:textColor="?attr/colorOnSurface"
                         android:textColorHint="@color/on_surface"
                         android:imeOptions="actionNext"
                         android:inputType="number"
@@ -190,7 +190,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="?android:attr/textColorPrimary"
+                        android:textColor="?attr/colorOnSurface"
                         android:text="@string/colon_separator" />
 
                     <EditText
@@ -201,7 +201,7 @@
                         android:layout_weight="1"
                         android:gravity="center"
                         android:hint="@string/port_hint"
-                        android:textColor="?android:attr/textColorPrimary"
+                        android:textColor="?attr/colorOnSurface"
                         android:textColorHint="@color/on_surface"
                         android:imeOptions="actionDone"
                         android:inputType="number"

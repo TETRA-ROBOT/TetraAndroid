@@ -29,13 +29,16 @@
     <string name="deleted_message">삭제되었습니다.</string>
     <string name="settings_default_range">기본 와이파이 대역 검색</string>
     <string name="settings_https">HTTPS 사용</string>
+    <string name="settings_use_geolocation">GPS(위치 정보) 사용</string>
     <string name="settings_port_label">검색 포트: </string>
     <string name="settings_title">설정</string>
+    <string name="settings_search_title">검색 설정</string>
+    <string name="settings_app_title">앱 설정</string>
     <string name="settings_theme_title">테마 설정</string>
     <string name="theme_system">시스템 기본값</string>
     <string name="theme_light">라이트 테마 (민트)</string>
     <string name="theme_dark">다크 테마 (레드)</string>
-    <string name="confirm">확인</string>
+    <string name="save">저장</string>
     <string name="error_ip_range">255 이하로 입력</string>
     <string name="error_number_only">숫자만 입력</string>
     <string name="error_required">필수 입력</string>

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Message
 import android.view.ViewGroup
+import android.webkit.GeolocationPermissions
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -13,6 +14,12 @@ import android.webkit.WebView.WebViewTransport
 
 class TetraChromeClient(private val context: Context) : WebChromeClient() {
     var filePathCallback: ValueCallback<Array<Uri>>? = null
+
+    override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback?) {
+        super.onGeolocationPermissionsShowPrompt(origin, callback)
+        val useGeolocation = PreferenceHelper.getUseGeolocation(context)
+        callback?.invoke(origin, useGeolocation, false)
+    }
 
     override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
         val newWebView = WebView(view.context)

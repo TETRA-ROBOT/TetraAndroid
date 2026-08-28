@@ -9,4 +9,5 @@
     <color name="on_primary">#FFFFFF</color>
     <color name="on_background">#000000</color> <!-- Black text on white bg -->
     <color name="on_surface">#666666</color>
+    <color name="tutorial_balloon_bg">#E600C896</color> <!-- 90% Mint -->
 </resources>
