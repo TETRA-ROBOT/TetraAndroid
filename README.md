@@ -13,6 +13,9 @@
 - TetraAPI.kt : 테트라 ROS 가 잘 구동하는지 확인
 - TetraChromeClient.kt : WebChromeClient 구현체(웹페이지에서 일어나는 액션들에 관한 콜백함수)
 - TetraWebViewClient.kt : WebViewClient 구현체(웹페이지를 로딩할때 생기는 콜백함수)
+- JoystickActivity.kt : 웹 관제가 동작하지 않을 때 쓰는 비상용 조이스틱 조작 화면
+- JoystickView.kt : 원형 가상 조이스틱 뷰
+- RosBridgeClient.kt : 로봇 ROSBridge(ws://IP:9090)에 직접 연결해 `/cmd_vel`(geometry_msgs/msg/Twist) 발행
 
 ---
 

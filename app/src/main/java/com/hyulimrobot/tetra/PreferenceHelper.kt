@@ -16,6 +16,9 @@ class PreferenceHelper {
         private const val KEY_SCAN_PORT = "scanPort"
         private const val KEY_THEME_MODE = "themeMode"
         private const val KEY_USE_GEOLOCATION = "useGeolocation"
+        private const val KEY_ROSBRIDGE_PORT = "rosbridgePort"
+        private const val KEY_CMD_VEL_TOPIC = "cmdVelTopic"
+        private const val KEY_JOYSTICK_SPEED = "joystickSpeedPercent"
 
         // 안전한 편집 헬퍼 (이름이 SharedPreferences.edit()와 충돌하지 않게 내부 확장 사용)
         private inline fun SharedPreferences.modify(action: (SharedPreferences.Editor) -> Unit) {
@@ -141,6 +144,31 @@ class PreferenceHelper {
 
         fun setUseGeolocation(context: Context, value: Boolean) {
             this(context)[KEY_USE_GEOLOCATION] = value
+        }
+
+        fun getRosbridgePort(context: Context): Int {
+            return this(context)[KEY_ROSBRIDGE_PORT, RosBridgeClient.DEFAULT_PORT]
+        }
+
+        fun setRosbridgePort(context: Context, value: Int) {
+            this(context)[KEY_ROSBRIDGE_PORT] = value
+        }
+
+        fun getCmdVelTopic(context: Context): String {
+            return this(context)[KEY_CMD_VEL_TOPIC, RosBridgeClient.DEFAULT_TOPIC] ?: RosBridgeClient.DEFAULT_TOPIC
+        }
+
+        fun setCmdVelTopic(context: Context, value: String) {
+            this(context)[KEY_CMD_VEL_TOPIC] = value
+        }
+
+        // 조이스틱 최대 속도 비율 (10~100%)
+        fun getJoystickSpeed(context: Context): Int {
+            return this(context)[KEY_JOYSTICK_SPEED, 30]
+        }
+
+        fun setJoystickSpeed(context: Context, value: Int) {
+            this(context)[KEY_JOYSTICK_SPEED] = value
         }
     }
 }

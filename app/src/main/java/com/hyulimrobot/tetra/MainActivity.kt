@@ -69,7 +69,8 @@ class MainActivity : AppCompatActivity() {
         R.id.center_layout to R.string.tutorial_step2,
         R.id.btn_scan to R.string.tutorial_step3,
         R.id.btn_ip_list to R.string.tutorial_step3_1,
-        R.id.btn_connect to R.string.tutorial_step4
+        R.id.btn_connect to R.string.tutorial_step4,
+        R.id.btn_joystick to R.string.tutorial_step5
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -168,6 +169,11 @@ class MainActivity : AppCompatActivity() {
             handleIpConnection()
         }
 
+        // 웹 관제 상태와 무관하게 ROSBridge 로 바로 붙으므로 헬스체크 없이 진입
+        binding.btnJoystick.setOnClickListener {
+            getInputIp()?.let { JoystickActivity.start(this, it) }
+        }
+
         binding.btnOrientation.setOnClickListener {
             toggleOrientation()
         }
@@ -220,21 +226,36 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleIpConnection(){
+        val ip = getInputIp() ?: return
+        val portText = binding.etPort.text.toString()
+        val connectionPort = if (portText.isNotEmpty()) portText.toInt() else 80
+
+        healthCheck(ip, connectionPort)
+    }
+
+    /** 입력란의 IP 를 검증해 반환. 잘못되었으면 안내 후 null */
+    private fun getInputIp(): String? {
         val editText1 = binding.etIp1
         val editText2 = binding.etIp2
         val editText3 = binding.etIp3
         val editText4 = binding.etIp4
-        val editPort = binding.etPort
-        
-        if (checkEtRange(editText1) && checkEtRange(editText2) && checkEtRange(editText3) && checkEtRange(editText4)) {
-            val ip = "${editText1.text}.${editText2.text}.${editText3.text}.${editText4.text}"
-            val portText = editPort.text.toString()
-            val connectionPort = if (portText.isNotEmpty()) portText.toInt() else 80
-            
-            healthCheck(ip, connectionPort)
+
+        return if (checkEtRange(editText1) && checkEtRange(editText2) && checkEtRange(editText3) && checkEtRange(editText4)) {
+            "${editText1.text}.${editText2.text}.${editText3.text}.${editText4.text}"
         } else {
             Toast.makeText(this, "IP 주소를 올바르게 입력해주세요.", Toast.LENGTH_SHORT).show()
+            null
         }
+    }
+
+    /** 웹 관제 헬스체크 실패 시 조이스틱 비상 조작을 제안 */
+    private fun offerJoystickFallback(ip: String) {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.joystick_fallback_title))
+            .setMessage(getString(R.string.joystick_fallback_message))
+            .setPositiveButton(getString(R.string.joystick)) { _, _ -> JoystickActivity.start(this, ip) }
+            .setNegativeButton(getString(R.string.cancel), null)
+            .show()
     }
 
     private fun checkLocationPermission() {
@@ -323,6 +344,7 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     LogUtil.e("code = ${response.code()}, message = ${response.message()}")
                     Toast.makeText(this@MainActivity, getString(R.string.error_connection_failed), Toast.LENGTH_SHORT).show()
+                    offerJoystickFallback(ip)
                 }
             }
 
@@ -332,6 +354,7 @@ class MainActivity : AppCompatActivity() {
                     loading.dismiss()
                     LogUtil.e("onFailure t = ${t.localizedMessage} url = ${call.request().url}")
                     Toast.makeText(this@MainActivity, getString(R.string.error_network_failed), Toast.LENGTH_SHORT).show()
+                    offerJoystickFallback(ip)
                 }
             }
         })

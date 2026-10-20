@@ -10,4 +10,5 @@
     <color name="on_background">#000000</color> <!-- Black text on white bg -->
     <color name="on_surface">#666666</color>
     <color name="tutorial_balloon_bg">#E600C896</color> <!-- 90% Mint -->
+    <color name="emergency_stop">#D32F2F</color> <!-- 테마와 무관하게 항상 빨강 -->
 </resources>
