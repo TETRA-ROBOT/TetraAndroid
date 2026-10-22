@@ -225,8 +225,16 @@
                 android:id="@+id/switchGeolocation"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
+                android:layout_marginBottom="8dp"
                 android:text="@string/settings_use_geolocation"
+                android:textColor="@color/on_background" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switchEnglish"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:text="@string/settings_english"
                 android:textColor="@color/on_background" />
 
             <LinearLayout

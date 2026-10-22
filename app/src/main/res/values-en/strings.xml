@@ -1,0 +1,81 @@
+<resources>
+    <string name="ip_connect">Connect</string>
+    <string name="find_ip">Search IP</string>
+    <string name="saved_ip">Saved IP</string>
+    <string name="rotate_app_view">Rotate screen</string>
+    <string name="ip_connect_title">Connect to Robot IP</string>
+
+    <string name="wifi_info">WiFi: %1$s (%2$s)</string>
+    <string name="wifi_no_service">No Wi-Fi (location service disabled)</string>
+    <string name="wifi_no_connection">No Wi-Fi connection</string>
+    <string name="wifi_denied">No Wi-Fi (permission denied)</string>
+    <string name="connecting_server">Connecting to server&#8230; %1$s</string>
+    <string name="scanning_progress">Searching&#8230; (%1$d/254)</string>
+    <string name="scan_completed">Search completed</string>
+    <string name="none">None</string>
+    <string name="scan_result_title">Found IP List</string>
+    <string name="close">Close</string>
+    <string name="saved_ip_list_title">Saved IP List</string>
+    <string name="delete_ip_title">Delete IP</string>
+    <string name="delete_ip_message">Remove \'%1$s\' from the list?</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="deleted_message">Deleted.</string>
+    <string name="settings_default_range">Search default Wi-Fi range</string>
+    <string name="settings_https">Use HTTPS</string>
+    <string name="settings_use_geolocation">Use GPS (location)</string>
+    <string name="settings_port_label">Search port: </string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_search_title">Search Settings</string>
+    <string name="settings_app_title">App Settings</string>
+    <string name="settings_theme_title">Theme</string>
+    <string name="theme_system">System default</string>
+    <string name="theme_light">Light theme (Mint)</string>
+    <string name="theme_dark">Dark theme (Red)</string>
+    <string name="save">Save</string>
+    <string name="error_ip_range">Enter 255 or less</string>
+    <string name="error_number_only">Numbers only</string>
+    <string name="error_required">Required</string>
+    <string name="error_connection_failed">Connection failed: check the IP address and robot status.</string>
+    <string name="error_network_failed">Connection failed: check your network.</string>
+    <string name="settings_description">Settings</string>
+    <string name="tutorial_description">Tutorial guide</string>
+    <string name="tutorial_close">Close</string>
+    <string name="tutorial_prev">Prev</string>
+    <string name="tutorial_next">Next</string>
+
+    <string name="tutorial_step1">The top bar shows the current Wi-Fi connection, settings, and help.</string>
+    <string name="tutorial_step2">Enter the robot\'s IP address and port number here. Type a number in each field.</string>
+    <string name="tutorial_step3">Tap Search to automatically find active robots on your network.</string>
+    <string name="tutorial_step3_1">Tap Saved IP to view and select robots you have connected to before.</string>
+    <string name="tutorial_step4">Tap Connect to start communicating with the robot at the entered address and open the control screen.</string>
+
+    <!-- Joystick (emergency control when web control is down) -->
+    <string name="joystick">Joystick</string>
+    <string name="joystick_title">Joystick Control - %1$s</string>
+    <string name="joystick_stop">STOP</string>
+    <string name="joystick_speed">Max speed %1$d%%</string>
+    <string name="joystick_velocity">Linear %1$5.2f m/s\nAngular %2$5.2f rad/s</string>
+    <string name="joystick_status_connecting">Connecting to ROSBridge… (ws://%1$s:%2$d)</string>
+    <string name="joystick_status_connected">Connected · %1$s</string>
+    <string name="joystick_status_disconnected">Disconnected · reconnecting in 2s</string>
+    <string name="joystick_settings_title">Joystick Settings</string>
+    <string name="joystick_settings_port">ROSBridge port</string>
+    <string name="joystick_settings_topic">Velocity command topic</string>
+    <string name="joystick_settings_invalid">Enter a port (1–65535) and a topic name starting with \'/\'.</string>
+    <string name="joystick_fallback_title">Web Control Connection Failed</string>
+    <string name="joystick_fallback_message">Could not connect to web control.\nConnect directly to ROSBridge and control the robot with the joystick?</string>
+    <string name="tutorial_step5">If web control is not working, tap Joystick to connect directly to ROSBridge and drive the robot manually.</string>
+
+    <!-- Language -->
+    <string name="settings_english">English</string>
+
+    <!-- Messages -->
+    <string name="connecting">Connecting</string>
+    <string name="error_invalid_ip">Please enter a valid IP address.</string>
+    <string name="error_get_ip">Unable to get the IP address.</string>
+    <string name="wifi_required">Please make sure you are connected to Wi-Fi.</string>
+    <string name="location_service_required">Location services must be enabled to get Wi-Fi information.</string>
+    <string name="location_permission_required">Location permission is required to get the Wi-Fi SSID and location.</string>
+    <string name="browser_not_found">No browser found.</string>
+</resources>

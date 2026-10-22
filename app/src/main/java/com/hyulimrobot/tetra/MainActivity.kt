@@ -33,6 +33,7 @@ import retrofit2.Response
 import java.net.*
 import java.util.*
 import kotlin.collections.ArrayList
+import androidx.core.os.LocaleListCompat
 import androidx.core.view.isGone
 import androidx.core.content.edit
 import androidx.core.net.toUri
@@ -243,7 +244,7 @@ class MainActivity : AppCompatActivity() {
         return if (checkEtRange(editText1) && checkEtRange(editText2) && checkEtRange(editText3) && checkEtRange(editText4)) {
             "${editText1.text}.${editText2.text}.${editText3.text}.${editText4.text}"
         } else {
-            Toast.makeText(this, "IP 주소를 올바르게 입력해주세요.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.error_invalid_ip), Toast.LENGTH_SHORT).show()
             null
         }
     }
@@ -279,9 +280,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (!isLocationEnabled) {
-            "wifi 연결 없음 (위치 서비스 비활성화)".also { binding.tvWifiInfo.text = it }
+            binding.tvWifiInfo.text = getString(R.string.wifi_no_service)
             if (showSettings) {
-                Toast.makeText(this, "Wi-Fi 정보를 가져오려면 위치 서비스를 활성화해야 합니다.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, getString(R.string.location_service_required), Toast.LENGTH_LONG).show()
                 startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
             }
             return
@@ -362,7 +363,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun startIpScan() {
         if (NetworkUtil.getConnectivityStatus(this@MainActivity) != NetworkUtil.TYPE_WIFI) {
-            Toast.makeText(this@MainActivity, "Wi-Fi에 연결되어 있는지 확인해주세요.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this@MainActivity, getString(R.string.wifi_required), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -371,7 +372,7 @@ class MainActivity : AppCompatActivity() {
             if (PreferenceHelper.getUseDefaultWifiRange(this@MainActivity)) {
                 val myIp = withContext(Dispatchers.IO) { ipAddress() }
                 if (myIp.isEmpty()) {
-                    Toast.makeText(this@MainActivity, "IP 주소를 가져올 수 없습니다.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, getString(R.string.error_get_ip), Toast.LENGTH_SHORT).show()
                     return@launch
                 }
                 ipPrefix = myIp.substringBeforeLast('.') + "."
@@ -410,7 +411,7 @@ class MainActivity : AppCompatActivity() {
                     }
 
                     runOnUiThread {
-                        if (foundIps.isEmpty() || foundIps.first() == "없음") {
+                        if (foundIps.isEmpty() || foundIps.first() == getString(R.string.none)) {
                             foundIps.clear()
                         }
                         if (!foundIps.any { it.startsWith(ip) }) {
@@ -733,10 +734,10 @@ class MainActivity : AppCompatActivity() {
         ll.addView(tvText)
 
         val builder = AlertDialog.Builder(context)
-            .setTitle("연결 중")
+            .setTitle(context.getString(R.string.connecting))
             .setCancelable(false)
             .setView(ll)
-            .setNegativeButton("취소") { _, _ ->
+            .setNegativeButton(context.getString(R.string.cancel)) { _, _ ->
                 healthCheckCall?.cancel()
             }
 
@@ -756,7 +757,7 @@ class MainActivity : AppCompatActivity() {
         try {
             startActivity(intent)
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, "브라우저를 찾을 수 없습니다.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.browser_not_found), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -809,6 +810,7 @@ class MainActivity : AppCompatActivity() {
         dialogBinding.switchHttps.isChecked = PreferenceHelper.getUseHttps(this)
         dialogBinding.switchGeolocation.isChecked = PreferenceHelper.getUseGeolocation(this)
         dialogBinding.etPort.setText(PreferenceHelper.getScanPort(this).toString())
+        dialogBinding.switchEnglish.isChecked = isEnglish()
 
         // 확인 버튼 처리
         dialogBinding.btnConfirm.setOnClickListener {
@@ -845,6 +847,12 @@ class MainActivity : AppCompatActivity() {
             }
             updateWifiInfo()
             dialog.dismiss()
+
+            // 언어 변경 시 AppCompat 이 액티비티를 자동으로 재생성
+            if (dialogBinding.switchEnglish.isChecked != isEnglish()) {
+                val tag = if (dialogBinding.switchEnglish.isChecked) "en" else "ko"
+                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
+            }
         }
 
         // 취소 버튼 처리
@@ -853,6 +861,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         dialog.show()
+    }
+
+    /** 현재 화면에 적용된 언어가 영어인지 (앱 언어를 따로 정하지 않았으면 시스템 언어 기준) */
+    private fun isEnglish(): Boolean {
+        return resources.configuration.locales[0].language == "en"
     }
 
     private fun getThemeColor(): Int {
@@ -953,8 +966,8 @@ class MainActivity : AppCompatActivity() {
                 if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
                     updateWifiInfo()
                 } else {
-                    Toast.makeText(this, "Wi-Fi SSID 및 위치 정보를 가져오려면 위치 권한이 필요합니다.", Toast.LENGTH_LONG).show()
-                    "wifi 연결 없음 (권한 거부됨)".also { binding.tvWifiInfo.text = it }
+                    Toast.makeText(this, getString(R.string.location_permission_required), Toast.LENGTH_LONG).show()
+                    binding.tvWifiInfo.text = getString(R.string.wifi_denied)
                 }
             }
         }

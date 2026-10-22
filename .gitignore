@@ -18,4 +18,8 @@
 .cxx
 local.properties
 # Keystore file
- /app/keystore/
+/app/keystore/
+
+# Gradle 임시/캐시 디렉터리
+.gradle_temp/
+.kotlin/
