@@ -260,12 +260,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun checkLocationPermission() {
-        val permissions = arrayOf(
+        val permissions = mutableListOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION
         )
-        if (permissions.any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) {
-            requestPermissions(permissions, locationPermissionRequestCode)
+        // Android 17+ 는 LAN 기기 접속에 로컬 네트워크 권한이 필요 (없으면 EPERM)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+            permissions.add(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        }
+        val denied = permissions.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (denied.isNotEmpty()) {
+            requestPermissions(denied.toTypedArray(), locationPermissionRequestCode)
         } else {
             updateWifiInfo()
         }
@@ -963,7 +968,15 @@ class MainActivity : AppCompatActivity() {
 
         when (requestCode) {
             locationPermissionRequestCode -> {
-                if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
+                val results = permissions.zip(grantResults.toTypedArray()).toMap()
+                if (results[Manifest.permission.ACCESS_LOCAL_NETWORK] == PackageManager.PERMISSION_DENIED) {
+                    Toast.makeText(this, getString(R.string.local_network_permission_required), Toast.LENGTH_LONG).show()
+                }
+                val locationGranted = listOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                ).all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+                if (locationGranted) {
                     updateWifiInfo()
                 } else {
                     Toast.makeText(this, getString(R.string.location_permission_required), Toast.LENGTH_LONG).show()

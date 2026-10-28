@@ -89,5 +89,6 @@
     <string name="wifi_required">Wi-Fi에 연결되어 있는지 확인해주세요.</string>
     <string name="location_service_required">Wi-Fi 정보를 가져오려면 위치 서비스를 활성화해야 합니다.</string>
     <string name="location_permission_required">Wi-Fi SSID 및 위치 정보를 가져오려면 위치 권한이 필요합니다.</string>
+    <string name="local_network_permission_required">로봇 서버에 접속하려면 근처 기기(로컬 네트워크) 권한이 필요합니다. 설정에서 허용해 주세요.</string>
     <string name="browser_not_found">브라우저를 찾을 수 없습니다.</string>
 </resources>

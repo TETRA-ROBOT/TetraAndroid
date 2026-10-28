@@ -77,5 +77,6 @@
     <string name="wifi_required">Please make sure you are connected to Wi-Fi.</string>
     <string name="location_service_required">Location services must be enabled to get Wi-Fi information.</string>
     <string name="location_permission_required">Location permission is required to get the Wi-Fi SSID and location.</string>
+    <string name="local_network_permission_required">Nearby devices (local network) permission is required to connect to the robot server. Please allow it in Settings.</string>
     <string name="browser_not_found">No browser found.</string>
 </resources>
