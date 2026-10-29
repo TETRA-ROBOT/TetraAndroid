@@ -72,6 +72,7 @@ class TetraWebViewClient(
     override fun onPageFinished(view: WebView?, url: String?) {
         super.onPageFinished(view, url)
         LogUtil.w("onPageFinished >> $url")
+        view?.evaluateJavascript(WebDownloadHelper.INJECT_SCRIPT, null)
         if (clearHistory) {
             view?.clearHistory()
             clearHistory = false

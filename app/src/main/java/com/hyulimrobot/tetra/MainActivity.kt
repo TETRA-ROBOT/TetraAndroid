@@ -56,11 +56,13 @@ class MainActivity : AppCompatActivity() {
     private val foundIps = ArrayList<String>()
     private lateinit var ipListAdapter: ArrayAdapter<String>
     private val healthCheckCalls = ArrayList<Call<RobotInfo>>()
+    private val fleetScanCalls = ArrayList<Call<FleetHealth>>()
     private var scanCompletedCount = 0
     private var progressText: TextView? = null
     private var progressBar: ProgressBar? = null
 
     private var healthCheckCall: Call<RobotInfo>? = null
+    private var fleetCheckCall: Call<FleetHealth>? = null
     private var autoConnectCall: Call<RobotInfo>? = null
     private var autoConnectTried = false
 
@@ -349,7 +351,7 @@ class MainActivity : AppCompatActivity() {
             override fun onResponse(call: Call<RobotInfo>, response: Response<RobotInfo>) {
                 autoConnectCall = null
                 // 그 사이 사용자가 직접 접속을 시작했거나 화면이 종료되었으면 무시
-                if (isFinishing || isDestroyed || healthCheckCall != null || binding.ipSection.isGone) return
+                if (isFinishing || isDestroyed || healthCheckCall != null || fleetCheckCall != null || binding.ipSection.isGone) return
                 if (response.isSuccessful && response.code() == 200 && response.body() != null) {
                     LogUtil.d("auto connect success ${response.body()}")
                     val fullAddress = "http://$ip:$port"
@@ -385,34 +387,73 @@ class MainActivity : AppCompatActivity() {
         healthCheckCall?.enqueue(object : Callback<RobotInfo> {
             override fun onResponse(call: Call<RobotInfo>, response: Response<RobotInfo>) {
                 healthCheckCall = null
-                loading.dismiss()
                 if (response.isSuccessful && response.code() == 200) {
                     LogUtil.d("success")
-                    // IP, 포트, 프로토콜을 함께 저장
-                    val protocol = if (useHttps) "https" else "http"
-                    val fullAddress = "$protocol://$ip:$port"
-                    PreferenceHelper.setServerIp(this@MainActivity, fullAddress)
-                    addSavedIp(fullAddress)
-                    runOnUiThread {
-                        openWebView(ip, port)
-                    }
+                    loading.dismiss()
+                    onConnectSuccess(ip, port, useHttps)
                 } else {
                     LogUtil.e("code = ${response.code()}, message = ${response.message()}")
-                    Toast.makeText(this@MainActivity, getString(R.string.error_connection_failed), Toast.LENGTH_SHORT).show()
-                    offerJoystickFallback(ip)
+                    fleetHealthCheck(api, ip, port, useHttps, loading)
                 }
             }
 
             override fun onFailure(call: Call<RobotInfo>, t: Throwable) {
                 healthCheckCall = null
-                if (!call.isCanceled) {
+                if (call.isCanceled) return
+                LogUtil.e("onFailure t = ${t.localizedMessage} url = ${call.request().url}")
+                if (isNoServer(t)) {
                     loading.dismiss()
-                    LogUtil.e("onFailure t = ${t.localizedMessage} url = ${call.request().url}")
                     Toast.makeText(this@MainActivity, getString(R.string.error_network_failed), Toast.LENGTH_SHORT).show()
                     offerJoystickFallback(ip)
+                } else {
+                    // 서버는 응답했지만 싱글관제가 아님 (멀티관제는 /info 에 HTML 을 돌려줌)
+                    fleetHealthCheck(api, ip, port, useHttps, loading)
                 }
             }
         })
+    }
+
+    /** 싱글관제가 아니면 멀티관제(TetraFleetManagement) 서버인지 확인해 웹 관제로 진입 */
+    private fun fleetHealthCheck(api: TetraAPI, ip: String, port: Int, useHttps: Boolean, loading: AlertDialog) {
+        fleetCheckCall = api.fleetHealthCheck()
+        fleetCheckCall?.enqueue(object : Callback<FleetHealth> {
+            override fun onResponse(call: Call<FleetHealth>, response: Response<FleetHealth>) {
+                fleetCheckCall = null
+                loading.dismiss()
+                if (response.isSuccessful && response.body()?.isOk == true) {
+                    LogUtil.d("fleet success")
+                    onConnectSuccess(ip, port, useHttps)
+                } else {
+                    LogUtil.e("fleet code = ${response.code()}, message = ${response.message()}")
+                    Toast.makeText(this@MainActivity, getString(R.string.error_connection_failed), Toast.LENGTH_SHORT).show()
+                    offerJoystickFallback(ip)
+                }
+            }
+
+            override fun onFailure(call: Call<FleetHealth>, t: Throwable) {
+                fleetCheckCall = null
+                if (call.isCanceled) return
+                loading.dismiss()
+                LogUtil.e("fleet onFailure t = ${t.localizedMessage} url = ${call.request().url}")
+                Toast.makeText(this@MainActivity, getString(R.string.error_connection_failed), Toast.LENGTH_SHORT).show()
+                offerJoystickFallback(ip)
+            }
+        })
+    }
+
+    private fun onConnectSuccess(ip: String, port: Int, useHttps: Boolean) {
+        // IP, 포트, 프로토콜을 함께 저장
+        val protocol = if (useHttps) "https" else "http"
+        val fullAddress = "$protocol://$ip:$port"
+        PreferenceHelper.setServerIp(this@MainActivity, fullAddress)
+        addSavedIp(fullAddress)
+        openWebView(ip, port)
+    }
+
+    /** 해당 주소에 서버 자체가 없음 (응답 형식 오류와 구분) */
+    private fun isNoServer(t: Throwable): Boolean {
+        return t is ConnectException || t is SocketTimeoutException ||
+            t is NoRouteToHostException || t is UnknownHostException
     }
 
     private fun startIpScan() {
@@ -453,34 +494,61 @@ class MainActivity : AppCompatActivity() {
         val call = api.healthCheck()
         healthCheckCalls.add(call)
 
+        val protocol = if (useHttps) "https" else "http"
         call.enqueue(object : Callback<RobotInfo> {
             override fun onResponse(call: Call<RobotInfo>, response: Response<RobotInfo>) {
                 if (response.isSuccessful && response.code() == 200) {
                     val info = response.body()
-                    val protocol = if (useHttps) "https" else "http"
                     val displayText = if (info?.model != null) {
                         "$protocol://$ip:$scanPort  :  ${info.version} - ${info.model}"
                     } else {
                         "$protocol://$ip:$scanPort"
                     }
+                    addFoundIp(ip, displayText)
+                    updateScanProgress()
+                } else {
+                    fleetHealthCheckForScan(api, ip, "$protocol://$ip:$scanPort")
+                }
+            }
 
-                    runOnUiThread {
-                        if (foundIps.isEmpty() || foundIps.first() == getString(R.string.none)) {
-                            foundIps.clear()
-                        }
-                        if (!foundIps.any { it.startsWith(ip) }) {
-                            foundIps.add(displayText)
-                            ipListAdapter.notifyDataSetChanged()
-                        }
-                    }
+            override fun onFailure(call: Call<RobotInfo>, t: Throwable) {
+                if (call.isCanceled || isNoServer(t)) {
+                    updateScanProgress()
+                } else {
+                    fleetHealthCheckForScan(api, ip, "$protocol://$ip:$scanPort")
+                }
+            }
+        })
+    }
+
+    /** 검색 중 싱글관제가 아닌 서버가 멀티관제인지 확인. 끝나면 진행 상황을 한 번 올림 */
+    private fun fleetHealthCheckForScan(api: TetraAPI, ip: String, address: String) {
+        val call = api.fleetHealthCheck()
+        fleetScanCalls.add(call)
+        call.enqueue(object : Callback<FleetHealth> {
+            override fun onResponse(call: Call<FleetHealth>, response: Response<FleetHealth>) {
+                if (response.isSuccessful && response.body()?.isOk == true) {
+                    addFoundIp(ip, "$address  :  ${getString(R.string.fleet_management)}")
                 }
                 updateScanProgress()
             }
 
-            override fun onFailure(call: Call<RobotInfo>, t: Throwable) {
+            override fun onFailure(call: Call<FleetHealth>, t: Throwable) {
                 updateScanProgress()
             }
         })
+    }
+
+    private fun addFoundIp(ip: String, displayText: String) {
+        runOnUiThread {
+            if (foundIps.isEmpty() || foundIps.first() == getString(R.string.none)) {
+                foundIps.clear()
+            }
+            if (!foundIps.any { it.substringAfter("://").startsWith("$ip:") }) {
+                foundIps.add(displayText)
+                ipListAdapter.notifyDataSetChanged()
+            }
+        }
     }
 
     private fun updateScanProgress() {
@@ -503,6 +571,8 @@ class MainActivity : AppCompatActivity() {
     private fun cancelIpScan() {
         healthCheckCalls.forEach { it.cancel() }
         healthCheckCalls.clear()
+        fleetScanCalls.forEach { it.cancel() }
+        fleetScanCalls.clear()
     }
 
     private fun showIpScanResultDialog() {
@@ -664,6 +734,10 @@ class MainActivity : AppCompatActivity() {
             isScrollbarFadingEnabled = true
             webChromeClient = tetraChromeClient
             webViewClient = TetraWebViewClient(this@MainActivity)
+            // 웹 관제의 파일 내려받기(CSV·백업 등)를 다운로드 폴더에 저장
+            val downloadHelper = WebDownloadHelper(this@MainActivity, this)
+            setDownloadListener(downloadHelper)
+            addJavascriptInterface(downloadHelper, WebDownloadHelper.JS_INTERFACE_NAME)
             settings.apply {
                 cacheMode = WebSettings.LOAD_DEFAULT
                 javaScriptEnabled = true
@@ -793,6 +867,7 @@ class MainActivity : AppCompatActivity() {
             .setView(ll)
             .setNegativeButton(context.getString(R.string.cancel)) { _, _ ->
                 healthCheckCall?.cancel()
+                fleetCheckCall?.cancel()
             }
 
         return builder.create().apply {

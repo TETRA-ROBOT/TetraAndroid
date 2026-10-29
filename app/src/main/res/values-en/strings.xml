@@ -14,6 +14,11 @@
     <string name="scan_completed">Search completed</string>
     <string name="none">None</string>
     <string name="scan_result_title">Found IP List</string>
+    <string name="fleet_management">Fleet Management</string>
+    <string name="download_started">Downloading: %1$s</string>
+    <string name="download_saved">Saved to Downloads: %1$s</string>
+    <string name="download_failed">Could not save the file.</string>
+    <string name="storage_permission_required">Storage permission is required to save files. Allow it and try again.</string>
     <string name="close">Close</string>
     <string name="saved_ip_list_title">Saved IP List</string>
     <string name="delete_ip_title">Delete IP</string>
@@ -45,8 +50,8 @@
     <string name="tutorial_next">Next</string>
 
     <string name="tutorial_step1">The top bar shows the current Wi-Fi connection, settings, and help.</string>
-    <string name="tutorial_step2">Enter the robot\'s IP address and port number here. Type a number in each field.</string>
-    <string name="tutorial_step3">Tap Search to automatically find active robots on your network.</string>
+    <string name="tutorial_step2">Enter the IP address and port number of a robot or fleet management server here. Type a number in each field.</string>
+    <string name="tutorial_step3">Tap Search to automatically find active robots and fleet management servers on your network.</string>
     <string name="tutorial_step3_1">Tap Saved IP to view and select robots you have connected to before.</string>
     <string name="tutorial_step4">Tap Connect to start communicating with the robot at the entered address and open the control screen.</string>
 

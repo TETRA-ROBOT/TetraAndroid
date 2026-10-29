@@ -4,6 +4,8 @@
 - 모바일 오디오에 대한 권한을 사용자로부터 요청
 - IP 대역의 로봇 IP 를 찾거나 직접 입력하여 웹 데이터를 가져옴 
 - 웹뷰를 통해 로봇의 상태와 명령을 그대로 전달
+- 입력한 주소가 싱글관제(`GET /info`)가 아니면 멀티관제(TetraFleetManagement, `GET /api/health`)인지 확인해 같은 웹뷰로 열기
+- 웹 관제의 파일 내려받기(멀티관제 CSV·백업 등 `blob:` 링크 포함)를 휴대폰 다운로드 폴더에 저장
 
 ## 파일 구조
 - LogUtil.java : 로그관련 메소드 모음
@@ -13,6 +15,7 @@
 - TetraAPI.kt : 테트라 ROS 가 잘 구동하는지 확인
 - TetraChromeClient.kt : WebChromeClient 구현체(웹페이지에서 일어나는 액션들에 관한 콜백함수)
 - TetraWebViewClient.kt : WebViewClient 구현체(웹페이지를 로딩할때 생기는 콜백함수)
+- WebDownloadHelper.kt : 웹 관제에서 내려받은 파일을 다운로드 폴더에 저장
 - JoystickActivity.kt : 웹 관제가 동작하지 않을 때 쓰는 비상용 조이스틱 조작 화면
 - JoystickView.kt : 원형 가상 조이스틱 뷰
 - RosBridgeClient.kt : 로봇 ROSBridge(ws://IP:9090)에 직접 연결해 `/cmd_vel`(geometry_msgs/msg/Twist) 발행

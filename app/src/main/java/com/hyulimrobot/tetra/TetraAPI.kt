@@ -13,10 +13,20 @@ data class RobotInfo(
     val model: String?
 )
 
+/** 멀티관제(TetraFleetManagement) 상태 확인 응답 */
+data class FleetHealth(
+    val status: String?
+) {
+    val isOk get() = status == "ok"
+}
+
 interface TetraAPI {
 
     @GET("info")
     fun healthCheck(): Call<RobotInfo>
+
+    @GET("api/health")
+    fun fleetHealthCheck(): Call<FleetHealth>
 
     companion object {
         fun create(ip: String, port: Int, useHttps: Boolean = false): TetraAPI {
