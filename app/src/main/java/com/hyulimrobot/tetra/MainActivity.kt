@@ -61,6 +61,8 @@ class MainActivity : AppCompatActivity() {
     private var progressBar: ProgressBar? = null
 
     private var healthCheckCall: Call<RobotInfo>? = null
+    private var autoConnectCall: Call<RobotInfo>? = null
+    private var autoConnectTried = false
 
     private val locationPermissionRequestCode = 1001
 
@@ -92,6 +94,11 @@ class MainActivity : AppCompatActivity() {
         initWebView()
 
         applyWindowInsets()
+
+        // 테마/언어 변경으로 재생성된 경우에는 자동 접속하지 않음
+        if (savedInstanceState == null) {
+            tryAutoConnect()
+        }
 
         val onBackPressedCallback = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -325,7 +332,49 @@ class MainActivity : AppCompatActivity() {
         binding.ipSection.visibility = View.GONE
     }
 
+    /** 로봇 기본 AP 주소(10.42.0.1:80)가 로봇으로 응답하면 바로 웹 관제로 진입. 실패 시 아무것도 표시하지 않음 */
+    private fun tryAutoConnect() {
+        // Android 17+ 는 로컬 네트워크 권한이 없으면 실패하므로 권한 허용 후 다시 시도
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN &&
+            checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) {
+            return
+        }
+        if (autoConnectTried) return
+        autoConnectTried = true
+
+        val ip = AUTO_CONNECT_IP
+        val port = AUTO_CONNECT_PORT
+        autoConnectCall = TetraAPI.create(ip, port, false).healthCheck()
+        autoConnectCall?.enqueue(object : Callback<RobotInfo> {
+            override fun onResponse(call: Call<RobotInfo>, response: Response<RobotInfo>) {
+                autoConnectCall = null
+                // 그 사이 사용자가 직접 접속을 시작했거나 화면이 종료되었으면 무시
+                if (isFinishing || isDestroyed || healthCheckCall != null || binding.ipSection.isGone) return
+                if (response.isSuccessful && response.code() == 200 && response.body() != null) {
+                    LogUtil.d("auto connect success ${response.body()}")
+                    val fullAddress = "http://$ip:$port"
+                    PreferenceHelper.setServerIp(this@MainActivity, fullAddress)
+                    addSavedIp(fullAddress)
+                    setIpToEditText(fullAddress)
+                    binding.btnIpList.isEnabled = true
+                    openWebView(ip, port)
+                } else {
+                    LogUtil.d("auto connect skipped code = ${response.code()}")
+                }
+            }
+
+            override fun onFailure(call: Call<RobotInfo>, t: Throwable) {
+                autoConnectCall = null
+                LogUtil.d("auto connect skipped t = ${t.localizedMessage}")
+            }
+        })
+    }
+
     private fun healthCheck(ip: String, port: Int) {
+        // 사용자가 직접 접속하면 자동 접속 시도는 중단
+        autoConnectCall?.cancel()
+        autoConnectCall = null
+
         val loading = setProgressDialog(this, getString(R.string.connecting_server, "$ip:$port"))
         loading.show()
 
@@ -969,8 +1018,10 @@ class MainActivity : AppCompatActivity() {
         when (requestCode) {
             locationPermissionRequestCode -> {
                 val results = permissions.zip(grantResults.toTypedArray()).toMap()
-                if (results[Manifest.permission.ACCESS_LOCAL_NETWORK] == PackageManager.PERMISSION_DENIED) {
-                    Toast.makeText(this, getString(R.string.local_network_permission_required), Toast.LENGTH_LONG).show()
+                when (results[Manifest.permission.ACCESS_LOCAL_NETWORK]) {
+                    PackageManager.PERMISSION_DENIED ->
+                        Toast.makeText(this, getString(R.string.local_network_permission_required), Toast.LENGTH_LONG).show()
+                    PackageManager.PERMISSION_GRANTED -> tryAutoConnect()
                 }
                 val locationGranted = listOf(
                     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -984,5 +1035,10 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    companion object {
+        private const val AUTO_CONNECT_IP = "10.42.0.1"
+        private const val AUTO_CONNECT_PORT = 80
     }
 }
