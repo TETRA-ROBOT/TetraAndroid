@@ -3,6 +3,7 @@ package com.hyulimrobot.tetra
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.os.Bundle
 import android.text.InputType
 import android.view.WindowManager
@@ -14,6 +15,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
@@ -55,9 +57,20 @@ class JoystickActivity : AppCompatActivity() {
         // 조작 중 화면이 꺼지면 손을 떼지 못한 채로 명령이 끊기므로 화면 유지
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        ViewCompat.setOnApplyWindowInsetsListener(binding.topBar) { v, insets ->
-            v.updatePadding(top = insets.getInsets(WindowInsetsCompat.Type.systemBars()).top)
-            insets
+        // edge-to-edge 에서 아래쪽 정지 버튼·속도 막대가 내비게이션 바에 가려지지 않도록
+        // 화면 전체를 시스템 바·화면 구멍만큼 줄인다 (배경색은 바 뒤까지 그대로 칠해짐)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            v.updatePadding(left = bars.left, top = bars.top, right = bars.right, bottom = bars.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        val isNight = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        WindowCompat.getInsetsController(window, binding.root).apply {
+            isAppearanceLightStatusBars = !isNight
+            isAppearanceLightNavigationBars = !isNight
         }
 
         binding.tvTitle.text = getString(R.string.joystick_title, robotIp)
