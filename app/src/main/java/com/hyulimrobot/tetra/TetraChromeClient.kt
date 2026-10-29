@@ -5,15 +5,24 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Message
-import android.view.ViewGroup
 import android.webkit.GeolocationPermissions
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebView.WebViewTransport
 
-class TetraChromeClient(private val context: Context) : WebChromeClient() {
+class TetraChromeClient(
+    private val context: Context,
+    private val windowHost: WindowHost
+) : WebChromeClient() {
     var filePathCallback: ValueCallback<Array<Uri>>? = null
+
+    /** 웹 페이지가 연 새 창(window.open, target=_blank)을 앱 화면에 띄우고 닫는 쪽 */
+    interface WindowHost {
+        fun createPopupWindow(): WebView
+        fun closePopupWindow(window: WebView)
+        fun onWindowTitle(window: WebView, title: String?)
+    }
 
     override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback?) {
         super.onGeolocationPermissionsShowPrompt(origin, callback)
@@ -22,13 +31,20 @@ class TetraChromeClient(private val context: Context) : WebChromeClient() {
     }
 
     override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
-        val newWebView = WebView(view.context)
-        newWebView.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT)
-        newWebView.settings.domStorageEnabled = true
+        val newWebView = windowHost.createPopupWindow()
         val transport = resultMsg.obj as WebViewTransport
         transport.webView = newWebView
         resultMsg.sendToTarget()
         return true
+    }
+
+    override fun onCloseWindow(window: WebView) {
+        windowHost.closePopupWindow(window)
+    }
+
+    override fun onReceivedTitle(view: WebView, title: String?) {
+        super.onReceivedTitle(view, title)
+        windowHost.onWindowTitle(view, title)
     }
 
     override fun onShowFileChooser(webView: WebView?, filePathCallback: ValueCallback<Array<Uri>>?, fileChooserParams: FileChooserParams?): Boolean {

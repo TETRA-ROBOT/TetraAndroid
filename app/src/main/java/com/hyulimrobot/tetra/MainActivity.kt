@@ -35,6 +35,7 @@ import java.util.*
 import kotlin.collections.ArrayList
 import androidx.core.os.LocaleListCompat
 import androidx.core.view.isGone
+import androidx.core.view.isVisible
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
@@ -45,11 +46,12 @@ import androidx.lifecycle.lifecycleScope
 
 // R import is not needed if package is same
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
     private lateinit var _binding: ActivityMainBinding
     private val binding get() = _binding
 
     private lateinit var tetraChromeClient: TetraChromeClient
+    private val popupWebViews = ArrayList<WebView>()
 
     private var ipScanDialog: AlertDialog? = null
     private var savedIpListDialog: AlertDialog? = null
@@ -104,7 +106,10 @@ class MainActivity : AppCompatActivity() {
 
         val onBackPressedCallback = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (binding.xmlWebView.canGoBack()) {
+                val popup = popupWebViews.lastOrNull()
+                if (popup != null && binding.popupSection.isVisible) {
+                    if (popup.canGoBack()) popup.goBack() else closePopupWindow(popup)
+                } else if (binding.xmlWebView.canGoBack()) {
                     binding.xmlWebView.goBack()
                 } else if (binding.ipSection.isGone) {
                     binding.ipSection.visibility = View.VISIBLE
@@ -223,6 +228,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyWindowInsets() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.topBar) { v, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.updatePadding(top = systemBars.top)
+            insets
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(binding.popupBar) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.updatePadding(top = systemBars.top)
             insets
@@ -723,11 +733,50 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     private fun initWebView() {
         WebView.setWebContentsDebuggingEnabled(true)
-        tetraChromeClient = TetraChromeClient(this)
-        binding.xmlWebView.apply {
+        tetraChromeClient = TetraChromeClient(this, this)
+        configureWebView(binding.xmlWebView)
+        binding.btnPopupClose.setOnClickListener {
+            popupWebViews.lastOrNull()?.let { closePopupWindow(it) }
+        }
+    }
+
+    /** 웹 관제가 새 창을 열면(멀티관제의 로봇 화면 등) 화면 위에 새 웹뷰를 쌓아 보여줌 */
+    override fun createPopupWindow(): WebView {
+        val popup = WebView(this)
+        configureWebView(popup)
+        popup.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        popupWebViews.lastOrNull()?.visibility = View.GONE
+        popupWebViews.add(popup)
+        binding.popupWebContainer.addView(popup)
+        binding.tvPopupTitle.text = ""
+        binding.popupSection.visibility = View.VISIBLE
+        return popup
+    }
+
+    override fun closePopupWindow(window: WebView) {
+        if (!popupWebViews.remove(window)) return
+        binding.popupWebContainer.removeView(window)
+        window.destroy()
+        val top = popupWebViews.lastOrNull()
+        if (top == null) {
+            binding.popupSection.visibility = View.GONE
+        } else {
+            top.visibility = View.VISIBLE
+            binding.tvPopupTitle.text = top.title.orEmpty()
+        }
+    }
+
+    override fun onWindowTitle(window: WebView, title: String?) {
+        if (window === popupWebViews.lastOrNull()) {
+            binding.tvPopupTitle.text = title.orEmpty()
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+    private fun configureWebView(webView: WebView) {
+        webView.apply {
             // 하드웨어 가속 사용 (좌표 오차 방지)
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
             scrollBarStyle = WebView.SCROLLBARS_OUTSIDE_OVERLAY
@@ -746,6 +795,8 @@ class MainActivity : AppCompatActivity() {
                 useWideViewPort = true
                 defaultTextEncodingName = "UTF-8"
                 javaScriptCanOpenWindowsAutomatically = true
+                // window.open 을 같은 화면에 덮어쓰지 않고 onCreateWindow 로 새 창을 만듦
+                setSupportMultipleWindows(true)
                 setGeolocationEnabled(PreferenceHelper.getUseGeolocation(this@MainActivity))
                 mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                 userAgentString += ";Tetra_Android"
