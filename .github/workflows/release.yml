@@ -43,6 +43,16 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
+      # Gradle 배포판 다운로드가 네트워크 문제로 끊기는 경우가 있어 최대 3번 시도
+      - name: Download Gradle (retry)
+        run: |
+          for i in 1 2 3; do
+            ./gradlew --version && exit 0
+            echo "Gradle download failed ($i/3), retrying..."
+            sleep 15
+          done
+          exit 1
+
       - name: Build with Gradle
         run: ./gradlew assembleRelease
 
