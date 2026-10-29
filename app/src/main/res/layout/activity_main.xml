@@ -6,7 +6,9 @@
     android:layout_height="match_parent"
     tools:context=".MainActivity">
 
+    <!-- 상태 표시줄·내비게이션 바만큼 안쪽 여백을 코드에서 줌 (MainActivity.applyWindowInsets) -->
     <RelativeLayout
+        android:id="@+id/content_root"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
