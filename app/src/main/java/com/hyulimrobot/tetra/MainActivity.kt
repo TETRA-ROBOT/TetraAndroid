@@ -39,6 +39,7 @@ import androidx.core.view.isVisible
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import kotlinx.coroutines.*
@@ -226,16 +227,31 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
         }
     }
 
+    // targetSdk 35 이상에서는 화면이 상태 표시줄·내비게이션 바 뒤까지 그려진다(edge-to-edge).
+    // 웹뷰·IP 입력·팝업을 담은 영역 전체를 바와 화면 구멍(카메라 노치)만큼 줄여 겹치지 않게 하고,
+    // 키보드가 올라오면 그만큼 아래를 줄여 웹 화면의 입력칸이 가려지지 않게 한다.
     private fun applyWindowInsets() {
-        ViewCompat.setOnApplyWindowInsetsListener(binding.topBar) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.updatePadding(top = systemBars.top)
-            insets
+        ViewCompat.setOnApplyWindowInsetsListener(binding.contentRoot) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            v.updatePadding(
+                left = bars.left,
+                top = bars.top,
+                right = bars.right,
+                bottom = maxOf(bars.bottom, ime.bottom)
+            )
+            // 여기서 다 썼으므로 안쪽 뷰가 같은 여백을 또 더하지 않게 한다
+            WindowInsetsCompat.CONSUMED
         }
-        ViewCompat.setOnApplyWindowInsetsListener(binding.popupBar) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.updatePadding(top = systemBars.top)
-            insets
+
+        // 바 뒤에는 창 배경(밝은 테마는 흰색)이 보이므로 아이콘 색을 배경에 맞춘다
+        val isNight = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        WindowCompat.getInsetsController(window, binding.root).apply {
+            isAppearanceLightStatusBars = !isNight
+            isAppearanceLightNavigationBars = !isNight
         }
     }
 
