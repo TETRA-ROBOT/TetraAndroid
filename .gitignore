@@ -23,3 +23,6 @@ local.properties
 # Gradle 임시/캐시 디렉터리
 .gradle_temp/
 .kotlin/
+
+# VS Code 개인 설정
+.vscode/
