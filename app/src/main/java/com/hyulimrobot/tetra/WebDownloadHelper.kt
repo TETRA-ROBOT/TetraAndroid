@@ -5,8 +5,10 @@ import android.app.Activity
 import android.app.DownloadManager
 import android.content.ContentValues
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.Looper
 import android.provider.MediaStore
 import android.util.Base64
 import android.webkit.CookieManager
@@ -17,15 +19,20 @@ import android.webkit.WebView
 import android.widget.Toast
 import androidx.core.net.toUri
 import java.io.File
+import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * 웹 관제 화면의 파일 내려받기를 다운로드 폴더에 저장.
  * - blob:/data: 링크(멀티관제 CSV·백업 내보내기 등)는 웹뷰가 처리하지 못하므로 페이지에서 내용을 읽어 [saveBase64] 로 넘겨받음
  * - http(s) 링크는 DownloadManager 로 받음
+ * - 자바스크립트 인터페이스는 웹뷰에 열린 모든 페이지에 보이므로, 앱이 연 웹 관제 주소([allowedOrigin])의 페이지일 때만 저장함
  */
 class WebDownloadHelper(
     private val activity: Activity,
-    private val webView: WebView
+    private val webView: WebView,
+    private val allowedOrigin: () -> String?
 ) : DownloadListener {
 
     override fun onDownloadStart(url: String, userAgent: String?, contentDisposition: String?, mimetype: String?, contentLength: Long) {
@@ -57,6 +64,7 @@ class WebDownloadHelper(
     /** 페이지에서 읽은 파일(data URL)을 저장. 자바스크립트 스레드에서 불리므로 파일 쓰기를 여기서 바로 함 */
     @JavascriptInterface
     fun saveBase64(dataUrl: String, fileName: String, mimeType: String) {
+        if (!isTrustedPage()) return
         if (!ensureStoragePermission()) return
         val name = fileName.ifBlank { URLUtil.guessFileName(null, null, mimeType) }
             .replace(Regex("[\\\\/:*?\"<>|]"), "_")
@@ -66,7 +74,8 @@ class WebDownloadHelper(
             val bytes = if (header.endsWith(";base64")) {
                 Base64.decode(body, Base64.DEFAULT)
             } else {
-                java.net.URLDecoder.decode(body, "UTF-8").toByteArray()
+                // data URL 본문은 퍼센트 인코딩만 쓴다. URLDecoder 는 '+' 를 공백으로 바꿔 CSV 등을 망가뜨림
+                Uri.decode(body).toByteArray()
             }
             val mime = mimeType.ifBlank { header.removePrefix("data:").substringBefore(';').ifBlank { "application/octet-stream" } }
             val savedName = writeToDownloads(name, mime, bytes)
@@ -79,6 +88,7 @@ class WebDownloadHelper(
 
     @JavascriptInterface
     fun onDownloadError(message: String) {
+        if (!isTrustedPage()) return
         LogUtil.e("web download error: $message")
         toast(activity.getString(R.string.download_failed))
     }
@@ -124,6 +134,27 @@ class WebDownloadHelper(
         return file.name
     }
 
+    /** 지금 웹뷰에 열린 페이지가 앱이 연 웹 관제 주소와 같은 출처인지 */
+    private fun isTrustedPage(): Boolean {
+        val allowed = allowedOrigin()
+        val current = currentPageUrl()?.let { originOf(it) }
+        if (allowed != null && allowed == current) return true
+        LogUtil.w("download interface blocked: page=$current allowed=$allowed")
+        return false
+    }
+
+    /** 자바스크립트 인터페이스는 별도 스레드에서 불리지만 WebView.getUrl 은 UI 스레드에서만 읽을 수 있음 */
+    private fun currentPageUrl(): String? {
+        if (Looper.myLooper() == Looper.getMainLooper()) return webView.url
+        var url: String? = null
+        val latch = CountDownLatch(1)
+        activity.runOnUiThread {
+            url = webView.url
+            latch.countDown()
+        }
+        return if (latch.await(2, TimeUnit.SECONDS)) url else null
+    }
+
     /** Android 9 이하는 공용 다운로드 폴더에 쓰려면 저장소 권한이 필요 */
     private fun ensureStoragePermission(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return true
@@ -146,6 +177,20 @@ class WebDownloadHelper(
     companion object {
         const val JS_INTERFACE_NAME = "TetraAndroid"
         private const val STORAGE_PERMISSION_REQUEST_CODE = 1002
+
+        /** "scheme://host:port" (기본 포트도 숫자로 채움). http(s) 가 아니면 null */
+        fun originOf(url: String): String? {
+            val uri = Uri.parse(url)
+            val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return null
+            val host = uri.host?.lowercase(Locale.ROOT) ?: return null
+            val port = when {
+                uri.port != -1 -> uri.port
+                scheme == "http" -> 80
+                scheme == "https" -> 443
+                else -> return null
+            }
+            return "$scheme://$host:$port"
+        }
 
         /**
          * 페이지가 열릴 때마다 넣는 스크립트.

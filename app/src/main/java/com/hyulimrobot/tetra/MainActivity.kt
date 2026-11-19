@@ -68,6 +68,8 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
     private var fleetCheckCall: Call<FleetHealth>? = null
     private var autoConnectCall: Call<RobotInfo>? = null
     private var autoConnectTried = false
+    // 앱이 연 웹 관제 주소(scheme://host:port). 이 주소의 페이지만 파일 저장(WebDownloadHelper)을 부를 수 있다
+    @Volatile private var webOrigin: String? = null
 
     private val locationPermissionRequestCode = 1001
 
@@ -356,7 +358,9 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
     private fun openWebView(ip: String, port: Int) {
         val useHttps = PreferenceHelper.getUseHttps(this)
         val protocol = if (useHttps) "https" else "http"
-        binding.xmlWebView.loadUrl("$protocol://$ip:$port")
+        val url = "$protocol://$ip:$port"
+        webOrigin = WebDownloadHelper.originOf(url)
+        binding.xmlWebView.loadUrl(url)
         binding.ipSection.visibility = View.GONE
     }
 
@@ -800,7 +804,7 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
             webChromeClient = tetraChromeClient
             webViewClient = TetraWebViewClient(this@MainActivity)
             // 웹 관제의 파일 내려받기(CSV·백업 등)를 다운로드 폴더에 저장
-            val downloadHelper = WebDownloadHelper(this@MainActivity, this)
+            val downloadHelper = WebDownloadHelper(this@MainActivity, this) { webOrigin }
             setDownloadListener(downloadHelper)
             addJavascriptInterface(downloadHelper, WebDownloadHelper.JS_INTERFACE_NAME)
             settings.apply {
