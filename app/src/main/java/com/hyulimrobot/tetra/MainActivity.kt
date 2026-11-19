@@ -168,7 +168,7 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
             if (lastConnectedIp.isNotEmpty()) {
                 setIpToEditText(lastConnectedIp)
             } else if (displayIps.isNotEmpty()) {
-                setIpToEditText(displayIps.last())
+                setIpToEditText(displayIps.first())
             }
 
             // 저장된 IP가 하나라도 있으면 버튼 활성화
@@ -658,10 +658,8 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
     }
 
     private fun showSavedIpListDialog(savedIps: List<String>) {
-        val currentIps = savedIps.toMutableList()
-        val reversedIps = currentIps.asReversed()
-        
-        val ipListAdapter = object : ArrayAdapter<String>(this, R.layout.list_item_saved_ip, reversedIps) {
+        // savedIps 는 이미 최근 접속 순이라 그대로 위에서부터 보여 준다
+        val ipListAdapter = object : ArrayAdapter<String>(this, R.layout.list_item_saved_ip, savedIps) {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 val view = convertView ?: layoutInflater.inflate(R.layout.list_item_saved_ip, parent, false)
                 val tvIp = view.findViewById<TextView>(R.id.tv_saved_ip)
@@ -873,31 +871,31 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
         }
     }
 
-    private fun getSavedIps(): MutableList<String> {
-        val prefs = getSharedPreferences("SAVED_IPS", MODE_PRIVATE)
-        val ipSet = prefs.getStringSet("ip_list", emptySet()) ?: emptySet()
-        return ArrayList(ipSet.sorted())
+    /** 저장된 접속 주소. 최근에 접속한 주소가 맨 앞 (RecentIpList) */
+    private fun getSavedIps(): List<String> {
+        val prefs = getSharedPreferences(SAVED_IPS_PREFS, MODE_PRIVATE)
+        if (prefs.contains(KEY_RECENT_IPS)) return RecentIpList.decode(prefs.getString(KEY_RECENT_IPS, null))
+        // 예전 버전은 순서 없는 StringSet 에 저장했다. 처음 한 번 옮기고 예전 값은 지운다
+        val legacy = prefs.getStringSet(KEY_LEGACY_IPS, emptySet()) ?: emptySet()
+        val migrated = RecentIpList.migrate(legacy, PreferenceHelper.getServerIp(this))
+        saveIps(migrated)
+        return migrated
     }
 
-    private fun addSavedIp(ip: String) {
-        val savedIps = getSavedIps()
-        if (savedIps.contains(ip)) {
-            savedIps.remove(ip)
+    private fun saveIps(ips: List<String>) {
+        getSharedPreferences(SAVED_IPS_PREFS, MODE_PRIVATE).edit {
+            putString(KEY_RECENT_IPS, RecentIpList.encode(ips))
+            remove(KEY_LEGACY_IPS)
         }
-        savedIps.add(ip)
+    }
 
-        getSharedPreferences("SAVED_IPS", MODE_PRIVATE).edit {
-            putStringSet("ip_list", savedIps.toSet())
-        }
+    /** 접속에 성공한 주소를 목록 맨 앞으로 */
+    private fun addSavedIp(ip: String) {
+        saveIps(RecentIpList.moveToFront(getSavedIps(), ip))
     }
 
     private fun removeSavedIp(ip: String) {
-        val savedIps = getSavedIps()
-        if (savedIps.remove(ip)) {
-            getSharedPreferences("SAVED_IPS", MODE_PRIVATE).edit {
-                putStringSet("ip_list", savedIps.toSet())
-            }
-        }
+        saveIps(RecentIpList.remove(getSavedIps(), ip))
     }
 
     fun setProgressDialog(context: Context, message: String): AlertDialog {
@@ -1184,6 +1182,11 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
     }
 
     companion object {
+        private const val SAVED_IPS_PREFS = "SAVED_IPS"
+        /** 최근 접속 순 목록 (줄바꿈으로 이은 문자열) */
+        private const val KEY_RECENT_IPS = "ip_list_recent"
+        /** 예전 순서 없는 StringSet. 읽을 때 KEY_RECENT_IPS 로 옮기고 지운다 */
+        private const val KEY_LEGACY_IPS = "ip_list"
         private const val AUTO_CONNECT_IP = "10.42.0.1"
         private const val AUTO_CONNECT_PORT = 80
     }
