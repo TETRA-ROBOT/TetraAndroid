@@ -82,9 +82,13 @@ jobs:
       - name: Build with Gradle
         run: ./gradlew assembleRelease
 
+      # 받은 사람이 파일만 보고도 어느 판인지 알 수 있게 버전을 이름에 넣는다 (latest.json 의 apk_url 도 이 이름)
+      - name: Name APK with version
+        run: cp ./app/build/outputs/apk/release/app-release.apk "./tetra-${{ steps.version.outputs.version }}.apk"
+
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
           name: TETRA 앱 ${{ steps.version.outputs.version }}
           generate_release_notes: true
-          files: ./app/build/outputs/apk/release/app-release.apk
+          files: ./tetra-${{ steps.version.outputs.version }}.apk

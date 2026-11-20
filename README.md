@@ -49,6 +49,6 @@
    ```
    - 태그 형식이 `vYY.MM.N` 이 아니면 워크플로가 빌드 전에 멈춥니다.
    - 버전 문자열을 바꾸려고 커밋할 필요는 없습니다.
-3. **Releases** 탭에서 `app-release.apk` 가 올라갔는지 확인합니다.
+3. **Releases** 탭에서 `tetra-<버전>.apk`(예: `tetra-26.11.1.apk`) 가 올라갔는지 확인합니다.
 4. 공개 최신 버전 목록(`TETRA-ROBOT/.github` 저장소의 `releases/latest.json`)의 `android` 항목을 새 버전으로 고칩니다.
    이 목록은 공개 저장소라 배포 노트에 고객명·내부 주소·비밀값을 쓰지 않습니다 (그 저장소의 `releases/README.md`).
