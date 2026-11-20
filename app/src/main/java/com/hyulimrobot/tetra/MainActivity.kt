@@ -55,7 +55,8 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
     private val popupWebViews = ArrayList<WebView>()
 
     private var ipScanDialog: AlertDialog? = null
-    private var savedIpListDialog: AlertDialog? = null
+    private var savedIpListDialog: SavedServerListDialog? = null
+    private val savedServers by lazy { SavedServerStore(this) }
     private val foundIps = ArrayList<String>()
     private lateinit var ipListAdapter: ArrayAdapter<String>
     private val healthCheckCalls = ArrayList<Call<RobotInfo>>()
@@ -143,7 +144,7 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
     private fun setupIpConnectionView() {
         lifecycleScope.launch {
             val myIp = withContext(Dispatchers.IO) { ipAddress() }
-            val allSavedIps = getSavedIps()
+            val allSavedIps = savedServers.addresses()
             
             // 현재 네트워크 정보 업데이트
             val connectivityManager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -177,7 +178,7 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
         }
 
         binding.btnIpList.setOnClickListener {
-            showSavedIpListDialog(getSavedIps())
+            showSavedIpListDialog()
         }
 
         binding.btnScan.setOnClickListener {
@@ -388,7 +389,7 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
                     LogUtil.d("auto connect success ${response.body()}")
                     val fullAddress = "http://$ip:$port"
                     PreferenceHelper.setServerIp(this@MainActivity, fullAddress)
-                    addSavedIp(fullAddress)
+                    savedServers.recordConnected(fullAddress, robotDisplayName(response.body()))
                     setIpToEditText(fullAddress)
                     binding.btnIpList.isEnabled = true
                     openWebView(ip, port)
@@ -422,7 +423,7 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
                 if (response.isSuccessful && response.code() == 200) {
                     LogUtil.d("success")
                     loading.dismiss()
-                    onConnectSuccess(ip, port, useHttps)
+                    onConnectSuccess(ip, port, useHttps, robotDisplayName(response.body()))
                 } else {
                     LogUtil.e("code = ${response.code()}, message = ${response.message()}")
                     fleetHealthCheck(api, ip, port, useHttps, loading)
@@ -454,7 +455,7 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
                 loading.dismiss()
                 if (response.isSuccessful && response.body()?.isOk == true) {
                     LogUtil.d("fleet success")
-                    onConnectSuccess(ip, port, useHttps)
+                    onConnectSuccess(ip, port, useHttps, getString(R.string.fleet_management))
                 } else {
                     LogUtil.e("fleet code = ${response.code()}, message = ${response.message()}")
                     Toast.makeText(this@MainActivity, getString(R.string.error_connection_failed), Toast.LENGTH_SHORT).show()
@@ -473,12 +474,17 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
         })
     }
 
-    private fun onConnectSuccess(ip: String, port: Int, useHttps: Boolean) {
+    /** 싱글관제 /info 의 모델로 저장 목록 기본 이름을 짓는다 (TETRA-M). 모델을 모르면 "TETRA" */
+    private fun robotDisplayName(info: RobotInfo?): String =
+        RecentIpList.modelDisplayName(info?.model) ?: getString(R.string.app_name)
+
+    /** @param defaultName 저장 목록에 처음 넣을 때의 이름 (이미 있으면 사람이 고친 이름을 그대로 둔다) */
+    private fun onConnectSuccess(ip: String, port: Int, useHttps: Boolean, defaultName: String) {
         // IP, 포트, 프로토콜을 함께 저장
         val protocol = if (useHttps) "https" else "http"
         val fullAddress = "$protocol://$ip:$port"
         PreferenceHelper.setServerIp(this@MainActivity, fullAddress)
-        addSavedIp(fullAddress)
+        savedServers.recordConnected(fullAddress, defaultName)
         openWebView(ip, port)
     }
 
@@ -659,73 +665,15 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
         ipScanDialog?.show()
     }
 
-    private fun showSavedIpListDialog(savedIps: List<String>) {
-        // savedIps 는 이미 최근 접속 순이라 그대로 위에서부터 보여 준다
-        val ipListAdapter = object : ArrayAdapter<String>(this, R.layout.list_item_saved_ip, savedIps) {
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val view = convertView ?: layoutInflater.inflate(R.layout.list_item_saved_ip, parent, false)
-                val tvIp = view.findViewById<TextView>(R.id.tv_saved_ip)
-                val btnDelete = view.findViewById<ImageButton>(R.id.btn_delete_ip)
-                
-                val rawIp = getItem(position) ?: ""
-                
-                // 표시용 텍스트 가공 (예: http://192.168.1.100:80 -> http://192.168.1.100  :  80)
-                val formattedText = if (rawIp.contains("://")) {
-                    val protocol = rawIp.substringBefore("://")
-                    val address = rawIp.substringAfter("://")
-                    if (address.contains(":")) {
-                        "$protocol://${address.replace(":", "  :  ")}"
-                    } else {
-                        "$protocol://$address  :  80"
-                    }
-                } else if (rawIp.contains(":")) {
-                    "http://${rawIp.replace(":", "  :  ")}"
-                } else {
-                    "http://$rawIp  :  80"
-                }
-                tvIp.text = formattedText
-                
-                view.setOnClickListener {
-                    setIpToEditText(rawIp)
-                    savedIpListDialog?.dismiss()
-                }
-                
-                btnDelete.setOnClickListener {
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle(getString(R.string.delete_ip_title))
-                        .setMessage(getString(R.string.delete_ip_message, rawIp))
-                        .setPositiveButton(getString(R.string.delete)) { _, _ ->
-                            removeSavedIp(rawIp)
-                            savedIpListDialog?.dismiss()
-                            val updatedIps = getSavedIps()
-                            if (updatedIps.isNotEmpty()) {
-                                showSavedIpListDialog(updatedIps)
-                            } else {
-                                binding.btnIpList.isEnabled = false
-                            }
-                            Toast.makeText(this@MainActivity, getString(R.string.deleted_message), Toast.LENGTH_SHORT).show()
-                        }
-                        .setNegativeButton(getString(R.string.cancel), null)
-                        .show()
-                }
-                
-                return view
-            }
-        }
-
-        val listView = ListView(this).apply {
-            setBackgroundColor(getThemeColor())
-            divider = null
-        }
-        listView.adapter = ipListAdapter
-
-        val builder = AlertDialog.Builder(this)
-            .setTitle(getString(R.string.saved_ip_list_title))
-            .setView(listView)
-            .setNegativeButton(getString(R.string.close)) { dialog, _ -> dialog.dismiss() }
-
-        savedIpListDialog = builder.create()
-        savedIpListDialog?.show()
+    private fun showSavedIpListDialog() {
+        savedIpListDialog?.dismiss()
+        savedIpListDialog = SavedServerListDialog(
+            activity = this,
+            store = savedServers,
+            backgroundColor = getThemeColor(),
+            onSelect = { address -> setIpToEditText(address) },
+            onEmptied = { binding.btnIpList.isEnabled = false },
+        ).also { it.show() }
     }
 
     private fun setIpToEditText(fullAddress: String) {
@@ -871,33 +819,6 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
             et.error = getString(R.string.error_required)
             false
         }
-    }
-
-    /** 저장된 접속 주소. 최근에 접속한 주소가 맨 앞 (RecentIpList) */
-    private fun getSavedIps(): List<String> {
-        val prefs = getSharedPreferences(SAVED_IPS_PREFS, MODE_PRIVATE)
-        if (prefs.contains(KEY_RECENT_IPS)) return RecentIpList.decode(prefs.getString(KEY_RECENT_IPS, null))
-        // 예전 버전은 순서 없는 StringSet 에 저장했다. 처음 한 번 옮기고 예전 값은 지운다
-        val legacy = prefs.getStringSet(KEY_LEGACY_IPS, emptySet()) ?: emptySet()
-        val migrated = RecentIpList.migrate(legacy, PreferenceHelper.getServerIp(this))
-        saveIps(migrated)
-        return migrated
-    }
-
-    private fun saveIps(ips: List<String>) {
-        getSharedPreferences(SAVED_IPS_PREFS, MODE_PRIVATE).edit {
-            putString(KEY_RECENT_IPS, RecentIpList.encode(ips))
-            remove(KEY_LEGACY_IPS)
-        }
-    }
-
-    /** 접속에 성공한 주소를 목록 맨 앞으로 */
-    private fun addSavedIp(ip: String) {
-        saveIps(RecentIpList.moveToFront(getSavedIps(), ip))
-    }
-
-    private fun removeSavedIp(ip: String) {
-        saveIps(RecentIpList.remove(getSavedIps(), ip))
     }
 
     fun setProgressDialog(context: Context, message: String): AlertDialog {
@@ -1194,11 +1115,6 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
     }
 
     companion object {
-        private const val SAVED_IPS_PREFS = "SAVED_IPS"
-        /** 최근 접속 순 목록 (줄바꿈으로 이은 문자열) */
-        private const val KEY_RECENT_IPS = "ip_list_recent"
-        /** 예전 순서 없는 StringSet. 읽을 때 KEY_RECENT_IPS 로 옮기고 지운다 */
-        private const val KEY_LEGACY_IPS = "ip_list"
         private const val AUTO_CONNECT_IP = "10.42.0.1"
         private const val AUTO_CONNECT_PORT = 80
     }

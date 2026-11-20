@@ -26,6 +26,15 @@
     <string name="delete">Delete</string>
     <string name="cancel">Cancel</string>
     <string name="deleted_message">Deleted.</string>
+    <string name="edit">Edit</string>
+    <string name="edit_ip_title">Edit saved address</string>
+    <string name="saved_ip_name_label">Name</string>
+    <string name="saved_ip_name_hint">e.g. 1F delivery robot</string>
+    <string name="saved_ip_address_label">IP address : port</string>
+    <string name="saved_ip_port_hint">Port</string>
+    <string name="error_duplicate_address">This address is already saved.</string>
+    <string name="error_invalid_port">Enter a port between 1 and 65535.</string>
+    <string name="saved_message">Saved.</string>
     <string name="settings_default_range">Search default Wi-Fi range</string>
     <string name="settings_https">Use HTTPS</string>
     <string name="settings_use_geolocation">Use GPS (location)</string>

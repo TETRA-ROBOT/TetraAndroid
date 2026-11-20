@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 어두운 테마: 밝은 테마의 5% 검정(#0D000000)은 어두운 배경에서 안 보여 입력 칸 테두리가 사라졌다 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#1FFFFFFF" />
+    <corners android:radius="12dp" />
+</shape>
