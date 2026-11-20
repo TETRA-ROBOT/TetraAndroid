@@ -16,6 +16,7 @@ class PreferenceHelper {
         private const val KEY_SCAN_PORT = "scanPort"
         private const val KEY_THEME_MODE = "themeMode"
         private const val KEY_USE_GEOLOCATION = "useGeolocation"
+        private const val KEY_SHOW_JOYSTICK = "showJoystickButton"
         private const val KEY_ROSBRIDGE_PORT = "rosbridgePort"
         private const val KEY_CMD_VEL_TOPIC = "cmdVelTopic"
         private const val KEY_JOYSTICK_SPEED = "joystickSpeedPercent"
@@ -144,6 +145,15 @@ class PreferenceHelper {
 
         fun setUseGeolocation(context: Context, value: Boolean) {
             this(context)[KEY_USE_GEOLOCATION] = value
+        }
+
+        /** 첫 화면의 조이스틱 버튼을 보일지. 웹 관제의 수동 조종을 쓰므로 기본은 숨김 */
+        fun getShowJoystick(context: Context): Boolean {
+            return this(context)[KEY_SHOW_JOYSTICK, false]
+        }
+
+        fun setShowJoystick(context: Context, value: Boolean) {
+            this(context)[KEY_SHOW_JOYSTICK] = value
         }
 
         fun getRosbridgePort(context: Context): Int {

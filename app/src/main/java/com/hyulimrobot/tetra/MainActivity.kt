@@ -82,6 +82,7 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
         R.id.btn_connect to R.string.tutorial_step4,
         R.id.btn_joystick to R.string.tutorial_step5
     )
+    private var activeTutorialSteps = tutorialSteps
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -191,6 +192,7 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
         binding.btnJoystick.setOnClickListener {
             getInputIp()?.let { JoystickActivity.start(this, it) }
         }
+        applyJoystickButtonVisibility()
 
         binding.btnOrientation.setOnClickListener {
             toggleOrientation()
@@ -1007,6 +1009,7 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
         // 앱 설정 초기화
         dialogBinding.switchHttps.isChecked = PreferenceHelper.getUseHttps(this)
         dialogBinding.switchGeolocation.isChecked = PreferenceHelper.getUseGeolocation(this)
+        dialogBinding.switchShowJoystick.isChecked = PreferenceHelper.getShowJoystick(this)
         dialogBinding.etPort.setText(PreferenceHelper.getScanPort(this).toString())
         dialogBinding.switchEnglish.isChecked = isEnglish()
 
@@ -1031,6 +1034,8 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
             PreferenceHelper.setCustomIpRange(this, customRange)
             PreferenceHelper.setUseHttps(this, dialogBinding.switchHttps.isChecked)
             PreferenceHelper.setUseGeolocation(this, dialogBinding.switchGeolocation.isChecked)
+            PreferenceHelper.setShowJoystick(this, dialogBinding.switchShowJoystick.isChecked)
+            applyJoystickButtonVisibility()
 
             // WebView 설정 업데이트
             binding.xmlWebView.settings.setGeolocationEnabled(dialogBinding.switchGeolocation.isChecked)
@@ -1072,7 +1077,14 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
         return typedValue.data
     }
 
+    /** 첫 화면 조이스틱 버튼은 설정에서 켰을 때만 보인다 (기본 숨김) */
+    private fun applyJoystickButtonVisibility() {
+        binding.btnJoystick.visibility = if (PreferenceHelper.getShowJoystick(this)) View.VISIBLE else View.GONE
+    }
+
     private fun startTutorial() {
+        // 숨긴 버튼(조이스틱)을 가리키는 단계는 건너뛴다
+        activeTutorialSteps = tutorialSteps.filter { (viewId, _) -> findViewById<View>(viewId)?.visibility == View.VISIBLE }
         currentTutorialStep = 0
         binding.tutorialLayout.visibility = View.VISIBLE
         updateTutorialStep()
@@ -1083,7 +1095,7 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
     }
 
     private fun nextTutorial() {
-        if (currentTutorialStep < tutorialSteps.size - 1) {
+        if (currentTutorialStep < activeTutorialSteps.size - 1) {
             currentTutorialStep++
             updateTutorialStep()
         } else {
@@ -1099,7 +1111,7 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
     }
 
     private fun updateTutorialStep() {
-        val (viewId, textResId) = tutorialSteps[currentTutorialStep]
+        val (viewId, textResId) = activeTutorialSteps[currentTutorialStep]
         val targetView = findViewById<View>(viewId)
         binding.tutorialView.setTarget(targetView)
         binding.tvTutorialText.text = getString(textResId)
@@ -1138,7 +1150,7 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
         binding.tutorialBalloonContainer.layoutParams = params
 
         binding.btnTutorialPrev.visibility = if (currentTutorialStep > 0) View.VISIBLE else View.GONE
-        binding.btnTutorialNext.text = if (currentTutorialStep == tutorialSteps.size - 1) getString(R.string.close) else getString(R.string.tutorial_next)
+        binding.btnTutorialNext.text = if (currentTutorialStep == activeTutorialSteps.size - 1) getString(R.string.close) else getString(R.string.tutorial_next)
     }
 
     private fun applyThemeMode() {

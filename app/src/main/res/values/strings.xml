@@ -35,6 +35,7 @@
     <string name="settings_default_range">기본 와이파이 대역 검색</string>
     <string name="settings_https">HTTPS 사용</string>
     <string name="settings_use_geolocation">GPS(위치 정보) 사용</string>
+    <string name="settings_show_joystick">조이스틱 버튼 보이기</string>
     <string name="settings_port_label">검색 포트: </string>
     <string name="settings_title">설정</string>
     <string name="settings_search_title">검색 설정</string>
