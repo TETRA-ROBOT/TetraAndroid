@@ -933,6 +933,8 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
         dialogBinding.switchShowJoystick.isChecked = PreferenceHelper.getShowJoystick(this)
         dialogBinding.etPort.setText(PreferenceHelper.getScanPort(this).toString())
         dialogBinding.switchEnglish.isChecked = isEnglish()
+        // 앱 버전은 git 태그에서 계산한 값이다 (app/build.gradle '앱 버전'). 개발판이면 "26.11.1-dev+3-abc1234" 처럼 보인다.
+        dialogBinding.tvAppVersion.text = getString(R.string.settings_app_version, BuildConfig.VERSION_NAME)
 
         // 확인 버튼 처리
         dialogBinding.btnConfirm.setOnClickListener {

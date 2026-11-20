@@ -84,6 +84,7 @@
 
     <!-- Language -->
     <string name="settings_english">English</string>
+    <string name="settings_app_version">App version %1$s</string>
 
     <!-- Messages -->
     <string name="connecting">Connecting</string>

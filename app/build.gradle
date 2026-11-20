@@ -12,6 +12,77 @@ if (localPropertiesFile.exists()) {
     }
 }
 
+// >>> 앱 버전 (git 태그에서 계산)
+// 버전은 손으로 고치지 않고 git 태그에서 계산한다. 예전에는 versionCode·versionName 을 매번 고쳐야 해서
+// 태그와 앱 버전이 어긋날 수 있었다. 규칙은 TETRA 공통 버전 규격(년월순번 YY.MM.N)을 따른다.
+//   - 태그 v26.11.1 바로 위    → versionName "26.11.1", versionCode 261101 (YY*10000 + MM*100 + N)
+//   - 태그 뒤 커밋·고친 파일   → versionName "26.11.1-dev+3-abc1234" (-dirty), versionCode 는 그 태그 값
+//                                (개발판도 마지막 배포판 위에 덮어 설치할 수 있게)
+//   - 새 형식 태그가 없음      → versionName "dev-abc1234", versionCode 16 (예전 1.1.7 의 값)
+// 예전 형식 태그(v1.1.7 등)는 저장소에 남아 있어 --match 를 두 자리.두 자리 로 좁혀 무시한다.
+// 형식이 틀린 새 태그(v26.13.1, v26.11.100 등)는 잘못된 versionCode 로 배포되지 않게 빌드를 멈춘다.
+
+// 새 형식 태그가 없을 때 쓰는 versionCode. 이미 설치된 예전 앱(1.1.7 = 16) 위에 덮어 설치되도록 같은 값을 둔다.
+final int TETRA_LEGACY_VERSION_CODE = 16
+
+// git describe 결과(--long --dirty --always)를 versionName·versionCode 로 바꾼다. git 을 부르지 않는 순수 함수라 따로 시험할 수 있다.
+static Map tetraVersionFromDescribe(String describe, int legacyCode) {
+    String text = (describe ?: '').trim()
+    if (text.isEmpty()) {
+        // git 이 없거나 저장소가 아닌 곳(소스 압축본)에서 빌드할 때. 빌드는 되게 두고 개발판으로 표시한다.
+        return [name: 'dev-unknown', code: legacyCode, exact: false]
+    }
+    def tagged = (text =~ /^(v.+)-([0-9]+)-g([0-9a-f]+)(-dirty)?$/)
+    if (!tagged.matches()) {
+        // --always 라서 태그가 없으면 커밋 해시만 온다 (abc1234 또는 abc1234-dirty).
+        return [name: "dev-${text}".toString(), code: legacyCode, exact: false]
+    }
+    String tag = tagged.group(1)
+    int ahead = tagged.group(2).toInteger()
+    String sha = tagged.group(3)
+    boolean dirty = tagged.group(4) != null
+    def version = (tag =~ /^v([0-9]{2})\.(0[1-9]|1[0-2])\.([1-9][0-9]*)$/)
+    if (!version.matches()) {
+        throw new GradleException("버전 태그 '${tag}' 의 형식이 틀렸습니다. vYY.MM.N (예: v26.11.1, 월은 01~12 두 자리, N 은 1부터 앞자리 0 없이) 으로 붙여 주세요.")
+    }
+    int yy = version.group(1).toInteger()
+    int mm = version.group(2).toInteger()
+    // 순번은 정수로 바꾸기 전에 길이로 거른다 (아주 긴 숫자에서 toInteger 가 넘치지 않게).
+    String nText = version.group(3)
+    if (nText.length() > 2 || nText.toInteger() > 99) {
+        // versionCode 의 순번 자리는 두 자리라 100 이 넘으면 다음 달 값과 겹친다.
+        throw new GradleException("버전 태그 '${tag}' 의 순번이 99 를 넘습니다. 한 달에 99 번까지만 배포할 수 있습니다.")
+    }
+    int n = nText.toInteger()
+    String plain = "${version.group(1)}.${version.group(2)}.${n}"
+    int code = yy * 10000 + mm * 100 + n
+    boolean exact = ahead == 0 && !dirty
+    String name = exact ? plain : "${plain}-dev+${ahead}-${sha}${dirty ? '-dirty' : ''}"
+    return [name: name.toString(), code: code, exact: exact]
+}
+
+// providers.exec 는 configuration cache 가 결과를 입력으로 기억하고 빌드마다 다시 확인한다
+// (그냥 'git'.execute() 로 부르면 캐시가 예전 버전을 그대로 쓰거나 Gradle 이 경고한다).
+def tetraGitDescribe() {
+    File repoDir = rootProject.projectDir
+    try {
+        def result = providers.exec {
+            workingDir = repoDir
+            commandLine 'git', 'describe', '--tags', '--long', '--dirty', '--always', '--abbrev=7',
+                    '--match', 'v[0-9][0-9].[0-9][0-9].[0-9]*'
+            ignoreExitValue = true
+        }
+        if (result.result.get().exitValue != 0) return ''
+        return result.standardOutput.asText.get()
+    } catch (Exception ignored) {
+        // git 실행 파일이 없을 때. 버전을 모른다고 빌드를 막지는 않는다.
+        return ''
+    }
+}
+
+def tetraVersion = tetraVersionFromDescribe(tetraGitDescribe(), TETRA_LEGACY_VERSION_CODE)
+// <<< 앱 버전
+
 android {
     compileSdk = 37
     namespace 'com.hyulimrobot.tetra'
@@ -35,8 +106,9 @@ android {
         applicationId "com.hyulimrobot.tetra"
         minSdk 26
         targetSdk 37
-        versionCode 16
-        versionName "1.1.7"
+        // 값은 위 '앱 버전' 블록이 git 태그에서 계산한다. 여기서 숫자를 고치지 않는다.
+        versionCode tetraVersion.code
+        versionName tetraVersion.name
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }

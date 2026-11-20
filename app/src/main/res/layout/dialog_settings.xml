@@ -281,6 +281,17 @@
                 android:textStyle="bold"
                 app:cornerRadius="16dp" />
 
+            <!-- 앱 버전: 현장에서 어떤 판을 쓰는지 물을 때 보도록 작게 둔다 (값은 git 태그에서 계산한 BuildConfig.VERSION_NAME) -->
+            <TextView
+                android:id="@+id/tvAppVersion"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="center"
+                android:textColor="@color/on_surface"
+                android:textIsSelectable="true"
+                android:textSize="12sp" />
+
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

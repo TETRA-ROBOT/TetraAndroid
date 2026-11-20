@@ -23,42 +23,32 @@
 
 ---
 
-## 릴리즈 방법
+## 버전과 릴리즈 방법
 
-이 프로젝트는 GitHub Actions를 통해 자동으로 릴리즈 APK 파일을 생성하고 GitHub 릴리즈에 업로드합니다.
+앱 버전은 **git 태그에서 자동으로 계산**합니다. `app/build.gradle` 의 `versionCode`·`versionName` 을 손으로 고치지 않습니다.
+형식은 TETRA 공통 규격 `YY.MM.N` (년·월·그 달 안의 순번, 예: `26.11.1`, 1월은 `27.01.1`)이고 태그는 앞에 `v` 를 붙입니다 (`v26.11.1`).
 
-릴리즈를 생성하려면 다음 단계를 따르세요.
+| 빌드한 커밋 | versionName | versionCode |
+|---|---|---|
+| 태그 `v26.11.1` 바로 위, 고친 파일 없음 | `26.11.1` | `261101` (YY×10000 + MM×100 + N) |
+| 태그 뒤 커밋 3개 | `26.11.1-dev+3-abc1234` | `261101` (마지막 태그 값, 덮어 설치 가능) |
+| 고친 파일이 있음 | `…-dirty` 가 붙음 | 마지막 태그 값 |
+| 새 형식 태그가 없음 | `dev-abc1234` | `16` (예전 1.1.7 과 같은 값) |
 
-1.  **버전 정보 수정**
-    *   `app/build.gradle` 파일의 `defaultConfig` 블록에서 `versionCode`와 `versionName`을 새로운 버전으로 올립니다.
+- 예전 형식 태그(`v1.1.7` 등)는 무시합니다. 형식이 틀린 새 태그(`v26.13.1`, `v26.11.01`, `v26.11.100`)가 가장 가까우면 빌드가 멈춥니다.
+- 순번은 한 달에 99 까지입니다 (versionCode 자리가 두 자리).
+- 앱의 설정 창 맨 아래에 "앱 버전 26.11.1" 로 보입니다.
 
-    ```gradle
-    defaultConfig {
-        // ...
-        versionCode 2
-        versionName "1.0.1"
-        // ...
-    }
-    ```
+### 릴리즈
 
-2.  **변경사항 커밋**
-    *   수정된 `app/build.gradle` 파일과 다른 코드 변경사항을 커밋합니다.
-    ```bash
-    git add app/build.gradle
-    git commit -m "Bump version to 1.0.1"
-    ```
-
-3.  **Git 태그 생성**
-    *   `versionName`과 동일한 이름으로 `v` 접두사를 붙여 Git 태그를 생성합니다.
-    ```bash
-    git tag v1.0.1
-    ```
-
-4.  **태그 푸시**
-    *   생성한 태그를 원격 저장소(origin)로 푸시합니다. 이 명령어가 실행되면 GitHub Actions가 자동으로 시작됩니다.
-    ```bash
-    git push origin v1.0.1
-    ```
-
-5.  **릴리즈 확인**
-    *   GitHub 저장소의 **Releases** 탭으로 이동하여 워크플로우가 성공적으로 완료되었는지, 새로운 릴리즈와 `app-release.apk` 파일이 업로드되었는지 확인합니다.
+1. 배포할 커밋을 `main` 에 올립니다 (`git push origin main`).
+2. 그 커밋에 태그를 붙여 올립니다. 이 태그가 올라가면 GitHub Actions(`.github/workflows/release.yml`)가 서명한 APK 를 빌드해 GitHub Releases 에 "TETRA 앱 26.11.1" 로 올립니다.
+   ```bash
+   git tag v26.11.1
+   git push origin v26.11.1
+   ```
+   - 태그 형식이 `vYY.MM.N` 이 아니면 워크플로가 빌드 전에 멈춥니다.
+   - 버전 문자열을 바꾸려고 커밋할 필요는 없습니다.
+3. **Releases** 탭에서 `app-release.apk` 가 올라갔는지 확인합니다.
+4. 공개 최신 버전 목록(`TETRA-ROBOT/.github` 저장소의 `releases/latest.json`)의 `android` 항목을 새 버전으로 고칩니다.
+   이 목록은 공개 저장소라 배포 노트에 고객명·내부 주소·비밀값을 쓰지 않습니다 (그 저장소의 `releases/README.md`).
