@@ -214,4 +214,37 @@
     <string name="board_motion_right">Turn right</string>
     <string name="board_motion_not_armed">Motor not prepared. If the board answers FAIL, press \'Prepare motor\' first.</string>
     <string name="board_motion_stopped">Stopped · servo off (BV 0,0 → DB00)</string>
+    <string name="board_section_shuttle">Back-and-forth repeat test</string>
+    <string name="board_shuttle_hint">Repeats forward → rest → backward the same distance → rest. Distance is measured with the drive board odometry and the wheel speed above is used. Stops and turns the servo off on emergency stop, servo switch off, bumper in the moving direction, lost replies or timeout. Keep this screen on during the test (leaving the app or turning the screen off stops it).</string>
+    <string name="board_shuttle_distance">Distance (m)</string>
+    <string name="board_shuttle_pause">Rest (s)</string>
+    <string name="board_shuttle_cycles">Cycles (0 = endless)</string>
+    <string name="board_shuttle_start">Start repeat test</string>
+    <string name="board_shuttle_stop">Stop repeat test</string>
+    <string name="board_shuttle_invalid">Check the input: distance 0.05–20 m, rest 0–3600 s, cycles 0 or more (0 = endless)</string>
+    <string name="board_shuttle_confirm">Forward %1$.2f m at %2$d mm/s → rest %3$d s → backward → rest %3$d s, repeated %4$s.
+
+Clear at least %1$.2f m in front of and behind the robot, and stay where you can reach the emergency stop.</string>
+    <string name="board_shuttle_infinite">until stopped</string>
+    <string name="board_shuttle_times">× %1$d</string>
+    <string name="board_shuttle_started">Repeat test started: %1$.2f m · %2$d mm/s · rest %3$d s · %4$s</string>
+    <string name="board_shuttle_forward">forward</string>
+    <string name="board_shuttle_backward">backward</string>
+    <string name="board_shuttle_leg_done">Cycle %1$d %2$s %3$.3f m (%4$.1f s)</string>
+    <string name="board_shuttle_cycle_done">Cycle %1$d: done · elapsed %2$s</string>
+    <string name="board_shuttle_status_moving">Cycle %1$s · %2$s %3$.2f / %4$.2f m · elapsed %5$s</string>
+    <string name="board_shuttle_status_pausing">Cycle %1$s · resting after %2$s, %3$d s left · elapsed %4$s</string>
+    <string name="board_shuttle_status_done">Last: %1$s · cycles done: %2$d · elapsed %3$s</string>
+    <string name="board_shuttle_end">Repeat test ended (%1$s) · cycles done: %2$d · elapsed %3$s · stopped · servo off</string>
+    <string name="board_shuttle_reason_completed">all cycles done</string>
+    <string name="board_shuttle_reason_user">stopped by user</string>
+    <string name="board_shuttle_reason_left_screen">left the test screen</string>
+    <string name="board_shuttle_reason_disconnected">disconnected</string>
+    <string name="board_shuttle_reason_emergency">emergency stop pressed</string>
+    <string name="board_shuttle_reason_servo_switch">servo switch off</string>
+    <string name="board_shuttle_reason_front_bumper">front bumper pressed</string>
+    <string name="board_shuttle_reason_back_bumper">rear bumper pressed</string>
+    <string name="board_shuttle_reason_no_reply">drive board stopped replying (BV FAIL or no reply)</string>
+    <string name="board_shuttle_reason_timeout">%1$s leg did not finish within %2$d s (wheels blocked or odometry not moving)</string>
+    <string name="board_shuttle_reason_no_odometry">BV reply has no odometry</string>
 </resources>

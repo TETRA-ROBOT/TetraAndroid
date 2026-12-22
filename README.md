@@ -15,6 +15,10 @@
 - USB-RS232 변환기로 구동보드·전원보드에 직접 붙어 명령 시험 (설정 → USB 보드 시험)
   - 프로토콜은 tetra_integration 의 `tetra_wheel_driver` / `tetra_power_driver` 와 같다 (115200 8N1, STX 명령 ETX LRC)
   - 빠른 명령(VR·AA·AC1·PQ 등)과 응답 해석, 주기 읽기, 누르고 있는 동안만 움직이는 구동 시험(BV), hex·글자 직접 입력
+  - 왕복 반복 시험 (시험소용): 전진 거리 → 쉬기 → 같은 거리 후진 → 쉬기를 정한 횟수만큼(0 = 무한) 되풀이. 예: 1 m · 60 초 · 0
+    - 거리는 BV 응답의 오도메트리로 재고 끝에서 속도를 줄인다. 속도는 구동 시험의 바퀴 속도를 쓴다
+    - 비상정지·서보 스위치 꺼짐·진행 방향 범퍼·BV 응답 끊김·구간 시간 초과면 멈추고 BV 0 → DB00 을 보낸다
+    - 다른 앱으로 가거나 화면을 끄면 멈춘다 (화면은 켜진 채로 둔다)
 
 ## 파일 구조
 - LogUtil.java : 로그관련 메소드 모음
@@ -37,6 +41,7 @@
 - board/ : USB 보드 시험
   - BoardProtocol.kt : 틀 만들기·응답 찾기·값 해석 (단위 시험 BoardProtocolTest)
   - BoardLink.kt : usb-serial-for-android 로 한 번에 한 명령 주고받기
+  - ShuttlePlan.kt : 왕복 반복 시험의 거리·감속·안전 판정 계산 (단위 시험 ShuttlePlanTest)
   - BoardTestActivity.kt : 시험 화면
 
 ---

@@ -11,6 +11,7 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
@@ -38,6 +39,7 @@ import com.hyulimrobot.tetra.board.BoardProtocol.ReplyKind
 import com.hyulimrobot.tetra.databinding.ActivityBoardTestBinding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -47,6 +49,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import kotlin.math.ceil
+import kotlin.math.min
 
 /**
  * USB-RS232 변환기로 구동보드·전원보드에 직접 붙어 명령을 시험하는 화면.
@@ -67,6 +71,10 @@ class BoardTestActivity : AppCompatActivity() {
 
     private var pollJob: Job? = null
     private var motionJob: Job? = null
+    /** 왕복 반복 시험 */
+    private var shuttleJob: Job? = null
+    /** 반복 시험을 밖에서 멈출 때 기록에 남길 까닭 */
+    private var shuttleCancelReason: String? = null
     /** 이 화면에서 서보를 켰는지 (나갈 때 끄기 위해) */
     private var motorArmed = false
     private var speedMmPerSec = DEFAULT_SPEED
@@ -135,6 +143,7 @@ class BoardTestActivity : AppCompatActivity() {
         }
 
         setupMotion()
+        setupShuttle()
         updateBoardUi()
         updateConnectionUi()
 
@@ -150,6 +159,7 @@ class BoardTestActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         // 다른 화면으로 가면 움직임을 멈춘다 (연결은 유지)
+        stopShuttle(getString(R.string.board_shuttle_reason_left_screen))
         stopMotion()
         binding.switchPoll.isChecked = false
     }
@@ -239,6 +249,7 @@ class BoardTestActivity : AppCompatActivity() {
     /** @param sendSafeStop 이 화면에서 서보를 켰으면 정지·서보 끄기를 보내고 닫는다 */
     private fun disconnect(sendSafeStop: Boolean) {
         val current = link ?: return
+        stopShuttle(getString(R.string.board_shuttle_reason_disconnected))
         stopMotion()
         pollJob?.cancel()
         pollJob = null
@@ -276,9 +287,15 @@ class BoardTestActivity : AppCompatActivity() {
         binding.switchPoll.isEnabled = connected
         binding.btnSend.isEnabled = connected
         for (i in 0 until binding.chipsQuick.childCount) binding.chipsQuick.getChildAt(i).isEnabled = connected
-        val motionEnabled = connected && connectedBoard == Board.DRIVE
-        listOf(binding.btnArm, binding.btnForward, binding.btnBackward, binding.btnLeft, binding.btnRight, binding.btnStop)
-            .forEach { it.isEnabled = motionEnabled }
+        val driveConnected = connected && connectedBoard == Board.DRIVE
+        val shuttleRunning = shuttleJob != null
+        listOf(binding.btnArm, binding.btnForward, binding.btnBackward, binding.btnLeft, binding.btnRight)
+            .forEach { it.isEnabled = driveConnected && !shuttleRunning }
+        binding.btnStop.isEnabled = driveConnected
+        binding.btnShuttle.isEnabled = driveConnected
+        binding.btnShuttle.text = getString(if (shuttleRunning) R.string.board_shuttle_stop else R.string.board_shuttle_start)
+        listOf(binding.seekSpeed, binding.etShuttleDistance, binding.etShuttlePause, binding.etShuttleCycles)
+            .forEach { it.isEnabled = !shuttleRunning }
     }
 
     private fun boardName(board: Board) = getString(if (board == Board.DRIVE) R.string.board_drive else R.string.board_power)
@@ -480,7 +497,8 @@ class BoardTestActivity : AppCompatActivity() {
             var failures = 0
             while (isActive) {
                 for (cmd in commands) {
-                    if (motionJob?.isActive == true) continue // 구동 중에는 BV 응답으로 상태를 본다
+                    // 구동 중에는 BV 응답으로 상태를 본다
+                    if (motionJob?.isActive == true || shuttleJob?.isActive == true) continue
                     val r = withContext(serialDispatcher) {
                         runCatching { current.exchange(BoardProtocol.frame(cmd), BoardProtocol.replyKindOf(board, cmd)) }
                     }
@@ -533,6 +551,7 @@ class BoardTestActivity : AppCompatActivity() {
         holdToMove(binding.btnRight, 1, -1)
 
         binding.btnStop.setOnClickListener {
+            stopShuttle(getString(R.string.board_shuttle_reason_user))
             stopMotion()
             val current = link ?: return@setOnClickListener
             lifecycleScope.launch {
@@ -625,6 +644,225 @@ class BoardTestActivity : AppCompatActivity() {
         }
     }
 
+    // ---------- 왕복 반복 시험 ----------
+
+    private fun setupShuttle() {
+        val prefs = getSharedPreferences(PREFS_SHUTTLE, MODE_PRIVATE)
+        binding.etShuttleDistance.setText(prefs.getString(KEY_DISTANCE, "1"))
+        binding.etShuttlePause.setText(prefs.getString(KEY_PAUSE, "60"))
+        binding.etShuttleCycles.setText(prefs.getString(KEY_CYCLES, "0"))
+        binding.btnShuttle.setOnClickListener {
+            if (shuttleJob != null) stopShuttle(getString(R.string.board_shuttle_reason_user)) else confirmShuttle()
+        }
+    }
+
+    private fun confirmShuttle() {
+        val distance = binding.etShuttleDistance.text.toString()
+        val pause = binding.etShuttlePause.text.toString()
+        val cycles = binding.etShuttleCycles.text.toString()
+        val config = ShuttlePlan.parse(distance, pause, cycles, speedMmPerSec)
+        if (config == null) {
+            appendLog(getString(R.string.board_shuttle_invalid))
+            AlertDialog.Builder(this).setMessage(R.string.board_shuttle_invalid).setPositiveButton(android.R.string.ok, null).show()
+            return
+        }
+        getSharedPreferences(PREFS_SHUTTLE, MODE_PRIVATE).edit()
+            .putString(KEY_DISTANCE, distance.trim())
+            .putString(KEY_PAUSE, pause.trim())
+            .putString(KEY_CYCLES, cycles.trim())
+            .apply()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.board_section_shuttle)
+            .setMessage(
+                getString(
+                    R.string.board_shuttle_confirm,
+                    config.distanceMm / 1000.0, config.speedMmPerSec, (config.pauseMs / 1000).toInt(), timesText(config),
+                )
+            )
+            .setPositiveButton(R.string.board_shuttle_start) { _, _ -> startShuttle(config) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun timesText(config: ShuttlePlan.Config) =
+        if (config.infinite) getString(R.string.board_shuttle_infinite) else getString(R.string.board_shuttle_times, config.cycles)
+
+    /** 밖에서 멈춘다. 정지·서보 끄기는 시험 코루틴의 finally 가 보낸다 */
+    private fun stopShuttle(reason: String) {
+        val job = shuttleJob ?: return
+        if (shuttleCancelReason == null) shuttleCancelReason = reason
+        job.cancel()
+    }
+
+    private fun startShuttle(config: ShuttlePlan.Config) {
+        val current = link ?: return
+        if (connectedBoard != Board.DRIVE || shuttleJob != null) return
+        stopMotion()
+        shuttleCancelReason = null
+        val startedAt = SystemClock.elapsedRealtime()
+        shuttleJob = lifecycleScope.launch {
+            var done = 0
+            var reason: String? = null
+            try {
+                appendLog(
+                    getString(
+                        R.string.board_shuttle_started,
+                        config.distanceMm / 1000.0, config.speedMmPerSec, (config.pauseMs / 1000).toInt(), timesText(config),
+                    )
+                )
+                // ROS 드라이버의 시작 순서: 오류 해제 → 속도 모드 → 서보 켜기. 실패하면 첫 BV 가 FAIL 로 답해 멈춘다
+                for (cmd in listOf("CG", "CZ11", "DB11")) {
+                    val ex = withContext(serialDispatcher) {
+                        runCatching { current.exchange(BoardProtocol.frame(cmd), ReplyKind.ASCII) }.getOrNull()
+                    }
+                    appendLog("→ $cmd  " + when {
+                        ex?.frame == null -> getString(R.string.board_no_reply, ex?.elapsedMs ?: 0)
+                        ex.frame.isOk -> "OK"
+                        else -> "FLAG ${BoardProtocol.flagName(ex.frame.flag)}"
+                    })
+                    if (cmd == "CG") delay(10)
+                }
+                motorArmed = true
+
+                var cycle = 0
+                while (config.infinite || cycle < config.cycles) {
+                    cycle++
+                    for (direction in intArrayOf(1, -1)) {
+                        reason = runShuttleLeg(current, config, direction, cycle, startedAt)
+                            ?: restShuttle(current, config, direction, cycle, startedAt)
+                        if (reason != null) return@launch
+                    }
+                    done = cycle
+                    appendLog(getString(R.string.board_shuttle_cycle_done, cycle, elapsedSince(startedAt)))
+                }
+                reason = getString(R.string.board_shuttle_reason_completed)
+            } finally {
+                val endReason = reason ?: shuttleCancelReason ?: getString(R.string.board_shuttle_reason_user)
+                shuttleJob = null
+                shuttleCancelReason = null
+                // 연결이 그대로면 여기서 멈춘다. 끊겼으면 disconnect 가 정지·서보 끄기를 보낸다
+                if (link === current) {
+                    withContext(NonCancellable + serialDispatcher) {
+                        runCatching {
+                            repeat(STOP_REPEAT) { current.exchange(BoardProtocol.velocityCommand(0, 0), ReplyKind.VELOCITY) }
+                            current.exchange(BoardProtocol.frame("DB00"), ReplyKind.ASCII)
+                        }
+                    }
+                    motorArmed = false
+                }
+                if (!isDestroyed) {
+                    val elapsed = elapsedSince(startedAt)
+                    appendLog(getString(R.string.board_shuttle_end, endReason, done, elapsed))
+                    binding.tvShuttleStatus.text = getString(R.string.board_shuttle_status_done, endReason, done, elapsed)
+                    updateConnectionUi()
+                }
+            }
+        }
+        updateConnectionUi()
+    }
+
+    /**
+     * 한 방향으로 정한 거리를 간다. 처음 BV 0 으로 시작 위치를 읽고, 오도메트리로 남은 거리를 재며 끝에서 속도를 줄인다.
+     * @return 멈춰야 하는 까닭, 끝까지 갔으면 null
+     */
+    private suspend fun runShuttleLeg(
+        current: BoardLink, config: ShuttlePlan.Config, direction: Int, cycle: Int, startedAt: Long,
+    ): String? {
+        val legName = legName(direction)
+        val legStarted = SystemClock.elapsedRealtime()
+        var start: Pair<Long, Long>? = null
+        var travelled = 0.0
+        var failures = 0
+        while (true) {
+            val remaining = config.distanceMm - travelled
+            if (start != null && remaining <= ShuttlePlan.ARRIVE_TOLERANCE_MM) {
+                val seconds = (SystemClock.elapsedRealtime() - legStarted) / 1000.0
+                appendLog(getString(R.string.board_shuttle_leg_done, cycle, legName, travelled / 1000.0, seconds))
+                return null
+            }
+            if (SystemClock.elapsedRealtime() - legStarted > config.legTimeoutMs) {
+                return getString(R.string.board_shuttle_reason_timeout, legName, (config.legTimeoutMs / 1000).toInt())
+            }
+            val speed = if (start == null) 0 else direction * ShuttlePlan.commandSpeed(config, remaining)
+            val reply = shuttleVelocity(current, speed)
+            if (reply == null) {
+                if (++failures >= SHUTTLE_FAILURE_LIMIT) return noReplyReason(current)
+            } else {
+                failures = 0
+                ShuttlePlan.hazard(reply.bumper, reply.emg, direction)?.let { return hazardText(it) }
+                val x = reply.xMm ?: return getString(R.string.board_shuttle_reason_no_odometry)
+                val y = reply.yMm ?: return getString(R.string.board_shuttle_reason_no_odometry)
+                val s = start
+                if (s == null) start = x to y else travelled = ShuttlePlan.travelled(s.first, s.second, x, y)
+            }
+            binding.tvShuttleStatus.text = getString(
+                R.string.board_shuttle_status_moving,
+                cycleText(config, cycle), legName, travelled / 1000.0, config.distanceMm / 1000.0, elapsedSince(startedAt),
+            )
+            delay(MOTION_INTERVAL_MS)
+        }
+    }
+
+    /** 멈춰 쉬는 동안에도 BV 0 을 보내 연결과 비상정지를 본다 (서보는 켜 둔다) */
+    private suspend fun restShuttle(
+        current: BoardLink, config: ShuttlePlan.Config, afterDirection: Int, cycle: Int, startedAt: Long,
+    ): String? {
+        val end = SystemClock.elapsedRealtime() + config.pauseMs
+        var failures = 0
+        while (true) {
+            val left = end - SystemClock.elapsedRealtime()
+            if (left <= 0) return null
+            val reply = shuttleVelocity(current, 0)
+            if (reply == null) {
+                if (++failures >= SHUTTLE_FAILURE_LIMIT) return noReplyReason(current)
+            } else {
+                failures = 0
+                ShuttlePlan.hazard(reply.bumper, reply.emg, 0)?.let { return hazardText(it) }
+            }
+            binding.tvShuttleStatus.text = getString(
+                R.string.board_shuttle_status_pausing,
+                cycleText(config, cycle), legName(afterDirection), ceil(left / 1000.0).toInt(), elapsedSince(startedAt),
+            )
+            delay(min(SHUTTLE_REST_INTERVAL_MS, left))
+        }
+    }
+
+    /** 좌우 같은 속도로 BV 를 한 번 보낸다. OK 응답이 아니면 null */
+    private suspend fun shuttleVelocity(current: BoardLink, mmPerSec: Int): BoardDecoder.VelocityReply? {
+        val result = withContext(serialDispatcher) {
+            runCatching { current.exchange(BoardProtocol.velocityCommand(mmPerSec, mmPerSec), ReplyKind.VELOCITY) }
+        }
+        val frame = result.getOrNull()?.frame ?: return null
+        showStatus(Board.DRIVE, "BV", frame)
+        return BoardDecoder.velocity(frame).takeIf { it.ok }
+    }
+
+    /** BV 가 계속 실패하면 AA 로 까닭(비상정지·모터 오류 등)을 물어 덧붙인다 */
+    private suspend fun noReplyReason(current: BoardLink): String {
+        val base = getString(R.string.board_shuttle_reason_no_reply)
+        val frame = withContext(serialDispatcher) {
+            runCatching { current.exchange(BoardProtocol.frame("AA"), ReplyKind.ASCII) }.getOrNull()?.frame
+        } ?: return base
+        return "$base · AA: ${decode(Board.DRIVE, "AA", frame)}"
+    }
+
+    private fun hazardText(hazard: ShuttlePlan.Hazard) = getString(
+        when (hazard) {
+            ShuttlePlan.Hazard.EMERGENCY -> R.string.board_shuttle_reason_emergency
+            ShuttlePlan.Hazard.SERVO_SWITCH_OFF -> R.string.board_shuttle_reason_servo_switch
+            ShuttlePlan.Hazard.FRONT_BUMPER -> R.string.board_shuttle_reason_front_bumper
+            ShuttlePlan.Hazard.BACK_BUMPER -> R.string.board_shuttle_reason_back_bumper
+        }
+    )
+
+    private fun legName(direction: Int) =
+        getString(if (direction > 0) R.string.board_shuttle_forward else R.string.board_shuttle_backward)
+
+    private fun cycleText(config: ShuttlePlan.Config, cycle: Int) =
+        if (config.infinite) "$cycle" else "$cycle/${config.cycles}"
+
+    private fun elapsedSince(startedAt: Long) = ShuttlePlan.formatElapsed(SystemClock.elapsedRealtime() - startedAt)
+
     // ---------- 기록 ----------
 
     private fun appendLog(line: String) {
@@ -641,6 +879,15 @@ class BoardTestActivity : AppCompatActivity() {
         /** ROS 드라이버는 cmd_vel 이 0.5 초 끊기면 멈춘다. 그보다 충분히 자주 보낸다 */
         private const val MOTION_INTERVAL_MS = 100L
         private const val STOP_REPEAT = 3
+        /** 반복 시험: 쉬는 동안 BV 0 을 보내 연결·비상정지를 보는 간격 */
+        private const val SHUTTLE_REST_INTERVAL_MS = 200L
+        /** 반복 시험: BV 가 이만큼 잇달아 실패하면 멈춘다 */
+        private const val SHUTTLE_FAILURE_LIMIT = 10
+
+        private const val PREFS_SHUTTLE = "board_shuttle"
+        private const val KEY_DISTANCE = "distance_m"
+        private const val KEY_PAUSE = "pause_sec"
+        private const val KEY_CYCLES = "cycles"
 
         private const val MIN_SPEED = 50
         private const val SPEED_STEP = 10
