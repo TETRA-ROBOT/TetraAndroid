@@ -18,6 +18,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- 설정 → 자동 업데이트: GitHub 릴리즈의 APK 를 내려받아 설치 (update/AppUpdater) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- USB 시리얼로 구동보드·전원보드 시험 (board/BoardTestActivity). USB 호스트가 없는 휴대폰에도 설치되게 required=false -->
     <uses-feature
@@ -77,6 +79,11 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- 자동 업데이트 설치 결과 (PackageInstaller) -->
+        <receiver
+            android:name=".update.UpdateInstallReceiver"
+            android:exported="false" />
 
         <!-- Android 12 이하에서 앱별 언어 설정을 자동 저장/복원 -->
         <service

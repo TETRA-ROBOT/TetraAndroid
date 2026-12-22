@@ -241,9 +241,27 @@
                 android:id="@+id/switchEnglish"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
+                android:layout_marginBottom="8dp"
                 android:text="@string/settings_english"
                 android:textColor="@color/on_background" />
+
+            <!-- 자동 업데이트: 앱을 열 때 GitHub 최신 릴리즈를 확인해 새 판이면 설치 (update/AppUpdater) -->
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switchAutoUpdate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_auto_update"
+                android:textColor="@color/on_background" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnCheckUpdate"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:gravity="start|center_vertical"
+                android:text="@string/settings_check_update"
+                android:textAllCaps="false" />
 
             <LinearLayout
                 android:layout_width="match_parent"

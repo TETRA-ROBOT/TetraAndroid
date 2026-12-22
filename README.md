@@ -20,6 +20,13 @@
     - 비상정지·서보 스위치 꺼짐·진행 방향 범퍼·BV 응답 끊김·구간 시간 초과면 멈추고 BV 0 → DB00 을 보낸다
     - 다른 앱으로 가거나 화면을 끄면 멈춘다 (화면은 켜진 채로 둔다)
 
+- GitHub 릴리즈로 자동 업데이트 (설정 → 자동 업데이트 (GitHub 릴리즈), 기본은 꺼짐)
+  - 켜 두면 앱을 열 때마다 `https://github.com/TETRA-ROBOT/TetraAndroid/releases/latest` 가 가리키는 태그를 보고, 지금 판보다 versionCode 가 크면 `tetra-<버전>.apk` 를 내려받아 설치한다. "지금 업데이트 확인" 으로 바로 확인할 수도 있다
+  - GitHub API 대신 `releases/latest` 의 이동 주소로 태그를 알아낸다 (API 는 로그인 없이 IP 하나당 한 시간 60 번이라 같은 공유기 뒤의 여러 휴대폰이 막힐 수 있다). 그래서 릴리즈의 APK 이름은 꼭 `tetra-<버전>.apk` 여야 한다 (release.yml 이 붙인다)
+  - 받은 APK 의 패키지 이름·versionCode 를 확인하고, 서명은 설치할 때 안드로이드가 확인한다. 개발용 키로 서명한 앱 위에는 설치되지 않는다
+  - 처음 한 번은 "알 수 없는 앱 설치" 허용과 설치 확인을 묻는다. 이 앱이 스스로 설치한 뒤로는 (Android 12 이상) 묻지 않고 바뀐다. 설치되면 앱이 닫히니 다시 연다
+  - 조이스틱 화면처럼 다른 화면에 있으면 첫 화면으로 돌아올 때까지 설치를 미룬다
+
 ## 파일 구조
 - LogUtil.java : 로그관련 메소드 모음
 - MainActivity.kt : 주요 기능들을 명시한 실행점
@@ -38,6 +45,10 @@
   - SocketIoClient.kt : 받기 전용 작은 Socket.IO 4 클라이언트 (OkHttp 웹소켓)
   - AlertModel.kt : 서버 페이로드 → 휴대폰 알림 (문구는 두 웹과 같게)
   - AlertNotifier.kt · AlertSettings.kt · AlertSettingsActivity.kt : 알림 채널, 설정 저장, 설정 화면
+- update/ : GitHub 릴리즈로 자동 업데이트
+  - ReleaseInfo.kt : 최신 릴리즈 태그 → versionCode·APK 주소 (단위 시험 ReleaseInfoTest)
+  - AppUpdater.kt : 최신 판 확인, APK 내려받기·확인, PackageInstaller 로 설치
+  - UpdateInstallReceiver.kt : 설치 결과 (확인 창 띄우기, 실패 알림)
 - board/ : USB 보드 시험
   - BoardProtocol.kt : 틀 만들기·응답 찾기·값 해석 (단위 시험 BoardProtocolTest)
   - BoardLink.kt : usb-serial-for-android 로 한 번에 한 명령 주고받기

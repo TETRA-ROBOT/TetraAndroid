@@ -20,6 +20,7 @@ class PreferenceHelper {
         private const val KEY_ROSBRIDGE_PORT = "rosbridgePort"
         private const val KEY_CMD_VEL_TOPIC = "cmdVelTopic"
         private const val KEY_JOYSTICK_SPEED = "joystickSpeedPercent"
+        private const val KEY_AUTO_UPDATE = "autoUpdate"
 
         // 안전한 편집 헬퍼 (이름이 SharedPreferences.edit()와 충돌하지 않게 내부 확장 사용)
         private inline fun SharedPreferences.modify(action: (SharedPreferences.Editor) -> Unit) {
@@ -179,6 +180,15 @@ class PreferenceHelper {
 
         fun setJoystickSpeed(context: Context, value: Int) {
             this(context)[KEY_JOYSTICK_SPEED] = value
+        }
+
+        /** 앱을 열 때 GitHub 최신 릴리즈를 확인해 새 판이면 내려받아 설치할지 (update/AppUpdater). 기본은 끔 */
+        fun getAutoUpdate(context: Context): Boolean {
+            return this(context)[KEY_AUTO_UPDATE, false]
+        }
+
+        fun setAutoUpdate(context: Context, value: Boolean) {
+            this(context)[KEY_AUTO_UPDATE] = value
         }
     }
 }

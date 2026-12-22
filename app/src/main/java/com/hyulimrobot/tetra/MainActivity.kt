@@ -47,6 +47,9 @@ import androidx.lifecycle.lifecycleScope
 import com.hyulimrobot.tetra.alert.AlertMonitorService
 import com.hyulimrobot.tetra.alert.AlertSettingsActivity
 import com.hyulimrobot.tetra.board.BoardTestActivity
+import com.hyulimrobot.tetra.update.AppUpdater
+import com.google.android.material.snackbar.Snackbar
+import androidx.lifecycle.withResumed
 
 // R import is not needed if package is same
 
@@ -76,6 +79,11 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
     @Volatile private var webOrigin: String? = null
 
     private val locationPermissionRequestCode = 1001
+
+    // 자동 업데이트 확인·내려받기 (한 번에 하나)
+    private var updateJob: Job? = null
+    // 설치 허용 설정 화면으로 보냈으면 돌아왔을 때 다시 확인한다
+    private var awaitingInstallPermission = false
 
     private var currentTutorialStep = 0
     private val tutorialSteps = listOf(
@@ -114,6 +122,8 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
         if (savedInstanceState == null) {
             // 알림을 눌러 열었으면 그 서버 화면으로 바로 간다
             if (!openUrlFromIntent(intent)) tryAutoConnect()
+            // 자동 업데이트를 켜 두었으면 앱을 열 때마다 GitHub 최신 릴리즈를 확인한다
+            if (PreferenceHelper.getAutoUpdate(this)) checkForUpdate(manual = false)
         }
 
         val onBackPressedCallback = object : OnBackPressedCallback(true) {
@@ -160,6 +170,10 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
         super.onResume()
         updateWifiInfo(showSettings = false) // Don't force settings on every resume
         setupIpConnectionView() // Refresh IP list on resume
+        if (awaitingInstallPermission && AppUpdater.canInstall(this)) {
+            awaitingInstallPermission = false
+            checkForUpdate(manual = false)
+        }
     }
 
     private fun initOrientation(){
@@ -962,6 +976,7 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
         dialogBinding.switchShowJoystick.isChecked = PreferenceHelper.getShowJoystick(this)
         dialogBinding.etPort.setText(PreferenceHelper.getScanPort(this).toString())
         dialogBinding.switchEnglish.isChecked = isEnglish()
+        dialogBinding.switchAutoUpdate.isChecked = PreferenceHelper.getAutoUpdate(this)
         // 앱 버전은 git 태그에서 계산한 값이다 (app/build.gradle '앱 버전'). 개발판이면 "26.11.1-dev+3-abc1234" 처럼 보인다.
         dialogBinding.tvAppVersion.text = getString(R.string.settings_app_version, BuildConfig.VERSION_NAME)
 
@@ -988,6 +1003,11 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
             PreferenceHelper.setUseGeolocation(this, dialogBinding.switchGeolocation.isChecked)
             PreferenceHelper.setShowJoystick(this, dialogBinding.switchShowJoystick.isChecked)
             applyJoystickButtonVisibility()
+            // 자동 업데이트를 새로 켰으면 바로 한 번 확인한다
+            val autoUpdate = dialogBinding.switchAutoUpdate.isChecked
+            val autoUpdateTurnedOn = autoUpdate && !PreferenceHelper.getAutoUpdate(this)
+            PreferenceHelper.setAutoUpdate(this, autoUpdate)
+            if (autoUpdateTurnedOn) checkForUpdate(manual = false)
 
             // WebView 설정 업데이트
             binding.xmlWebView.settings.setGeolocationEnabled(dialogBinding.switchGeolocation.isChecked)
@@ -1010,6 +1030,10 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
             }
         }
 
+        dialogBinding.btnCheckUpdate.setOnClickListener {
+            dialog.dismiss()
+            checkForUpdate(manual = true)
+        }
         dialogBinding.btnOpenAlerts.setOnClickListener {
             dialog.dismiss()
             AlertSettingsActivity.start(this)
@@ -1025,6 +1049,79 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
         }
 
         dialog.show()
+    }
+
+    /**
+     * GitHub 최신 릴리즈를 확인해 새 판이면 내려받아 설치한다 (update/AppUpdater).
+     * [manual] 이면 최신이거나 확인에 실패했을 때도 알린다. 자동이면 새 판이 있을 때만 화면에 보인다.
+     */
+    private fun checkForUpdate(manual: Boolean) {
+        if (updateJob?.isActive == true) return
+        updateJob = lifecycleScope.launch {
+            if (manual) Toast.makeText(this@MainActivity, R.string.update_checking, Toast.LENGTH_SHORT).show()
+            val latest = try {
+                AppUpdater.fetchLatest()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LogUtil.d("update check failed: $e")
+                if (manual) Toast.makeText(this@MainActivity, R.string.update_check_failed, Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            if (!latest.isNewerThan(BuildConfig.VERSION_CODE.toLong())) {
+                AppUpdater.clearDownloads(this@MainActivity)
+                if (manual) {
+                    Toast.makeText(this@MainActivity, getString(R.string.update_latest, BuildConfig.VERSION_NAME), Toast.LENGTH_SHORT).show()
+                }
+                return@launch
+            }
+            // 처음에는 이 앱에 "알 수 없는 앱 설치" 를 허용해야 한다. 허용하고 돌아오면 다음 확인 때 설치된다
+            if (!AppUpdater.canInstall(this@MainActivity)) {
+                withResumed { showInstallPermissionDialog() }
+                return@launch
+            }
+
+            val bar = Snackbar.make(binding.root, getString(R.string.update_downloading, latest.versionName, 0), Snackbar.LENGTH_INDEFINITE)
+            bar.show()
+            val apk = try {
+                AppUpdater.download(this@MainActivity, latest) { percent ->
+                    bar.setText(getString(R.string.update_downloading, latest.versionName, percent))
+                }
+            } catch (e: CancellationException) {
+                bar.dismiss()
+                throw e
+            } catch (e: Exception) {
+                bar.dismiss()
+                Toast.makeText(this@MainActivity, getString(R.string.update_download_failed, e.message ?: e.toString()), Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            bar.dismiss()
+            // 조이스틱 화면 등 다른 화면에 있을 때는 설치(앱이 닫힘)를 이 화면으로 돌아올 때까지 미룬다
+            withResumed {
+                Toast.makeText(this@MainActivity, getString(R.string.update_installing, latest.versionName), Toast.LENGTH_LONG).show()
+                try {
+                    AppUpdater.install(this@MainActivity, apk)
+                } catch (e: Exception) {
+                    Toast.makeText(this@MainActivity, getString(R.string.update_install_failed, e.message ?: e.toString()), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun showInstallPermissionDialog() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.update_permission_title)
+            .setMessage(R.string.update_permission_message)
+            .setPositiveButton(R.string.update_permission_open) { _, _ ->
+                awaitingInstallPermission = true
+                try {
+                    startActivity(AppUpdater.installPermissionIntent(this))
+                } catch (_: ActivityNotFoundException) {
+                    startActivity(Intent(Settings.ACTION_SETTINGS))
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     /** 현재 화면에 적용된 언어가 영어인지 (앱 언어를 따로 정하지 않았으면 시스템 언어 기준) */
