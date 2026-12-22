@@ -19,6 +19,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // usb-serial-for-android (USB 시리얼로 구동보드·전원보드 시험)
+        maven {
+            url 'https://jitpack.io'
+            content { includeGroup 'com.github.mik3y' }
+        }
     }
 }
 rootProject.name = "TETRA"

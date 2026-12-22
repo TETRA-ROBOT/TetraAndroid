@@ -7,6 +7,14 @@
 - 입력한 주소가 싱글관제(`GET /info`)가 아니면 멀티관제(TetraFleetManagement, `GET /api/health`)인지 확인해 같은 웹뷰로 열기
 - 웹 관제의 파일 내려받기(멀티관제 CSV·백업 등 `blob:` 링크 포함)를 휴대폰 다운로드 폴더에 저장
 - 웹 관제가 연 새 창(멀티관제의 로봇 화면 열기 등)을 앱 안의 팝업 화면으로 표시
+- 멀티관제·싱글관제 웹의 알림을 휴대폰 알림으로 받기 (설정 → 웹 관제 알림 받기)
+  - 앱이 관제 서버와 Socket.IO 연결을 계속 잡고 있다가 알림을 띄운다. 서버를 고칠 필요가 없고 인터넷(FCM)도 필요 없다. 휴대폰은 같은 네트워크(와이파이·VPN)에 있어야 한다
+  - 멀티관제: 아이디·비밀번호로 로그인(`POST /api/auth/login`) 후 소켓 `fleet:alert`. 다시 붙으면 놓친 활성 알림(`GET /api/fleet/alerts`)도 띄운다. 해제·확인된 알림은 휴대폰에서도 지운다
+  - 싱글관제: 로그인 없이 소켓 `robot:errors`(새로 걸린 오류만) · `robot:event`
+  - 비밀번호는 안드로이드 키 저장소 키로 암호화해 둔다
+- USB-RS232 변환기로 구동보드·전원보드에 직접 붙어 명령 시험 (설정 → USB 보드 시험)
+  - 프로토콜은 tetra_integration 의 `tetra_wheel_driver` / `tetra_power_driver` 와 같다 (115200 8N1, STX 명령 ETX LRC)
+  - 빠른 명령(VR·AA·AC1·PQ 등)과 응답 해석, 주기 읽기, 누르고 있는 동안만 움직이는 구동 시험(BV), hex·글자 직접 입력
 
 ## 파일 구조
 - LogUtil.java : 로그관련 메소드 모음
@@ -20,6 +28,16 @@
 - JoystickActivity.kt : 웹 관제가 동작하지 않을 때 쓰는 비상용 조이스틱 조작 화면
 - JoystickView.kt : 원형 가상 조이스틱 뷰
 - RosBridgeClient.kt : 로봇 ROSBridge(ws://IP:9090)에 직접 연결해 `/cmd_vel`(geometry_msgs/msg/Twist) 발행
+- alert/ : 웹 관제 알림 받기
+  - AlertMonitorService.kt : 알림 받기를 켜면 도는 포그라운드 서비스 (부팅·앱 업데이트 뒤 AlertBootReceiver 가 다시 시작)
+  - AlertConnection.kt : 서버 하나의 로그인·소켓·재연결
+  - SocketIoClient.kt : 받기 전용 작은 Socket.IO 4 클라이언트 (OkHttp 웹소켓)
+  - AlertModel.kt : 서버 페이로드 → 휴대폰 알림 (문구는 두 웹과 같게)
+  - AlertNotifier.kt · AlertSettings.kt · AlertSettingsActivity.kt : 알림 채널, 설정 저장, 설정 화면
+- board/ : USB 보드 시험
+  - BoardProtocol.kt : 틀 만들기·응답 찾기·값 해석 (단위 시험 BoardProtocolTest)
+  - BoardLink.kt : usb-serial-for-android 로 한 번에 한 명령 주고받기
+  - BoardTestActivity.kt : 시험 화면
 
 ---
 

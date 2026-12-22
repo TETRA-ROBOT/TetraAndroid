@@ -44,6 +44,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import kotlinx.coroutines.*
 import androidx.lifecycle.lifecycleScope
+import com.hyulimrobot.tetra.alert.AlertMonitorService
+import com.hyulimrobot.tetra.alert.AlertSettingsActivity
+import com.hyulimrobot.tetra.board.BoardTestActivity
 
 // R import is not needed if package is same
 
@@ -104,9 +107,13 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
 
         applyWindowInsets()
 
+        // 알림 받기를 켜 두었으면 감시 서비스를 (다시) 띄운다
+        AlertMonitorService.sync(this)
+
         // 테마/언어 변경으로 재생성된 경우에는 자동 접속하지 않음
         if (savedInstanceState == null) {
-            tryAutoConnect()
+            // 알림을 눌러 열었으면 그 서버 화면으로 바로 간다
+            if (!openUrlFromIntent(intent)) tryAutoConnect()
         }
 
         val onBackPressedCallback = object : OnBackPressedCallback(true) {
@@ -125,6 +132,28 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
             }
         }
         onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openUrlFromIntent(intent)
+    }
+
+    /** 알림이 넘겨준 주소(EXTRA_OPEN_URL)를 웹뷰로 연다. 열었으면 true */
+    private fun openUrlFromIntent(intent: Intent?): Boolean {
+        if (intent?.action != ACTION_OPEN_URL) return false
+        val url = intent.getStringExtra(EXTRA_OPEN_URL) ?: return false
+        val uri = runCatching { url.toUri() }.getOrNull() ?: return false
+        if (uri.scheme != "http" && uri.scheme != "https") return false
+        autoConnectCall?.cancel()
+        autoConnectCall = null
+        autoConnectTried = true
+        // 같은 알림으로 다시 열리지 않게 (화면 회전 등)
+        setIntent(Intent(this, MainActivity::class.java))
+        webOrigin = WebDownloadHelper.originOf(url)
+        binding.xmlWebView.loadUrl(url)
+        binding.ipSection.visibility = View.GONE
+        return true
     }
 
     override fun onResume() {
@@ -981,6 +1010,15 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
             }
         }
 
+        dialogBinding.btnOpenAlerts.setOnClickListener {
+            dialog.dismiss()
+            AlertSettingsActivity.start(this)
+        }
+        dialogBinding.btnOpenBoardTest.setOnClickListener {
+            dialog.dismiss()
+            BoardTestActivity.start(this)
+        }
+
         // 취소 버튼 처리
         dialogBinding.btnCancel.setOnClickListener {
             dialog.dismiss()
@@ -1117,6 +1155,10 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
     }
 
     companion object {
+        /** 알림(alert/AlertNotifier)을 눌렀을 때 웹뷰로 열 주소 */
+        const val ACTION_OPEN_URL = "com.hyulimrobot.tetra.OPEN_URL"
+        const val EXTRA_OPEN_URL = "extra_open_url"
+
         private const val AUTO_CONNECT_IP = "10.42.0.1"
         private const val AUTO_CONNECT_PORT = 80
     }

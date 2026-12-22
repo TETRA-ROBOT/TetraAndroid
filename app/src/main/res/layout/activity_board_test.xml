@@ -1,0 +1,335 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?android:attr/colorBackground"
+    android:orientation="vertical">
+
+    <!-- 위 막대 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="4dp">
+
+        <ImageButton
+            android:id="@+id/btn_back"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/close"
+            android:src="@android:drawable/ic_menu_revert"
+            app:tint="?attr/colorOnSurface" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/board_title"
+            android:textColor="@color/on_background"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingBottom="16dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="@string/board_hint"
+                android:textColor="@color/on_surface"
+                android:textSize="12sp" />
+
+            <!-- 연결 -->
+            <TextView
+                style="@style/BoardSectionTitle"
+                android:text="@string/board_section_connection" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <Spinner
+                    android:id="@+id/spinner_device"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1" />
+
+                <ImageButton
+                    android:id="@+id/btn_refresh"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/board_refresh"
+                    android:src="@android:drawable/ic_popup_sync"
+                    app:tint="?attr/colorOnSurface" />
+            </LinearLayout>
+
+            <RadioGroup
+                android:id="@+id/rg_board"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <com.google.android.material.radiobutton.MaterialRadioButton
+                    android:id="@+id/rb_drive"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:checked="true"
+                    android:text="@string/board_drive"
+                    android:textColor="@color/on_background" />
+
+                <com.google.android.material.radiobutton.MaterialRadioButton
+                    android:id="@+id/rb_power"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/board_power"
+                    android:textColor="@color/on_background" />
+            </RadioGroup>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_connect"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/board_connect" />
+
+            <TextView
+                android:id="@+id/tv_connection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingVertical="4dp"
+                android:text="@string/board_disconnected"
+                android:textColor="@color/on_surface" />
+
+            <!-- 상태 -->
+            <TextView
+                style="@style/BoardSectionTitle"
+                android:text="@string/board_section_status" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switch_poll"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/board_poll"
+                android:textColor="@color/on_background" />
+
+            <TextView
+                android:id="@+id/tv_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_edittext_field"
+                android:fontFamily="monospace"
+                android:minLines="3"
+                android:padding="8dp"
+                android:text="@string/board_status_empty"
+                android:textColor="@color/on_background"
+                android:textIsSelectable="true"
+                android:textSize="12sp" />
+
+            <!-- 빠른 명령 -->
+            <TextView
+                style="@style/BoardSectionTitle"
+                android:text="@string/board_section_quick" />
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chips_quick"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <!-- 구동 시험 (구동보드만) -->
+            <LinearLayout
+                android:id="@+id/section_motion"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/BoardSectionTitle"
+                    android:text="@string/board_section_motion" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/board_motion_hint"
+                    android:textColor="@color/on_surface"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_arm"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/board_motion_arm" />
+
+                <TextView
+                    android:id="@+id/tv_speed"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/on_background" />
+
+                <SeekBar
+                    android:id="@+id/seek_speed"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="45"
+                    android:progress="5" />
+
+                <GridLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:columnCount="3">
+
+                    <Space
+                        android:layout_columnWeight="1"
+                        android:layout_width="0dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_forward"
+                        android:layout_width="0dp"
+                        android:layout_columnWeight="1"
+                        android:text="@string/board_motion_forward" />
+
+                    <Space
+                        android:layout_columnWeight="1"
+                        android:layout_width="0dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_left"
+                        android:layout_width="0dp"
+                        android:layout_columnWeight="1"
+                        android:layout_marginEnd="4dp"
+                        android:text="@string/board_motion_left" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_stop"
+                        android:layout_width="0dp"
+                        android:layout_columnWeight="1"
+                        android:backgroundTint="@color/emergency_stop"
+                        android:text="@string/joystick_stop"
+                        android:textColor="#FFFFFF" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_right"
+                        android:layout_width="0dp"
+                        android:layout_columnWeight="1"
+                        android:layout_marginStart="4dp"
+                        android:text="@string/board_motion_right" />
+
+                    <Space
+                        android:layout_columnWeight="1"
+                        android:layout_width="0dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_backward"
+                        android:layout_width="0dp"
+                        android:layout_columnWeight="1"
+                        android:text="@string/board_motion_backward" />
+
+                    <Space
+                        android:layout_columnWeight="1"
+                        android:layout_width="0dp" />
+                </GridLayout>
+            </LinearLayout>
+
+            <!-- 직접 입력 -->
+            <TextView
+                style="@style/BoardSectionTitle"
+                android:text="@string/board_section_custom" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/et_command"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="monospace"
+                    android:hint="@string/board_custom_hint"
+                    android:imeOptions="actionSend"
+                    android:importantForAutofill="no"
+                    android:inputType="textNoSuggestions|textVisiblePassword"
+                    android:singleLine="true"
+                    android:textColor="@color/on_background" />
+
+                <CheckBox
+                    android:id="@+id/cb_hex"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/board_custom_hex"
+                    android:textColor="@color/on_background" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_send"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/board_send" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_preview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:textColor="@color/on_surface"
+                android:textSize="11sp" />
+
+            <!-- 기록 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    style="@style/BoardSectionTitle"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/board_section_log" />
+
+                <Button
+                    android:id="@+id/btn_clear_log"
+                    style="?attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/board_clear_log" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_log"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_edittext_field"
+                android:fontFamily="monospace"
+                android:minLines="6"
+                android:padding="8dp"
+                android:textColor="@color/on_background"
+                android:textIsSelectable="true"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

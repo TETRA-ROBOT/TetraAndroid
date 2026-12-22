@@ -12,6 +12,17 @@
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
+    <!-- 웹 관제 알림을 휴대폰 알림으로 받기 (alert/AlertMonitorService) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- USB 시리얼로 구동보드·전원보드 시험 (board/BoardTestActivity). USB 호스트가 없는 휴대폰에도 설치되게 required=false -->
+    <uses-feature
+        android:name="android.hardware.usb.host"
+        android:required="false" />
 
     <queries>
         <intent>
@@ -41,6 +52,31 @@
         <activity
             android:name=".JoystickActivity"
             android:exported="false" />
+        <activity
+            android:name=".board.BoardTestActivity"
+            android:exported="false" />
+        <activity
+            android:name=".alert.AlertSettingsActivity"
+            android:exported="false" />
+
+        <!-- 같은 LAN 의 관제 서버와 소켓을 잡고 있다가 알림이 오면 띄운다 (FCM·인터넷 없이) -->
+        <service
+            android:name=".alert.AlertMonitorService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps a socket to the robot control server on the local network to show robot alarms as notifications." />
+        </service>
+
+        <receiver
+            android:name=".alert.AlertBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Android 12 이하에서 앱별 언어 설정을 자동 저장/복원 -->
         <service
