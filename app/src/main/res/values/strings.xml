@@ -61,7 +61,7 @@
     <string name="error_network_failed">연결 실패: 네트워크 상태를 확인하세요.</string>
     <string name="settings_description">설정</string>
     <string name="github_description">GitHub</string>
-    <string name="github_url">https://github.com/TETRA-ROBOT</string>
+    <string name="github_url">https://github.com/TETRA-ROBOT/TetraAndroid/releases/latest</string>
     <string name="tutorial_description">튜토리얼 가이드</string>
     <string name="tutorial_close">닫기</string>
     <string name="tutorial_prev">이전</string>

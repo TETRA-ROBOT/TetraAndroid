@@ -68,14 +68,17 @@
    - 태그 형식이 `vYY.MM.N` 이 아니면 워크플로가 빌드 전에 멈춥니다.
    - 버전 문자열을 바꾸려고 커밋할 필요는 없습니다.
 3. **Releases** 탭에서 `tetra-<버전>.apk`(예: `tetra-26.11.1.apk`) 가 올라갔는지 확인합니다.
-4. APK 를 공개 저장소에 올립니다. 이 저장소(TetraAndroid)는 비공개라 여기 Releases 의 APK 주소는 밖에서 받을 수 없기 때문입니다.
-   1. 3번의 `tetra-<버전>.apk` 를 내려받고 SHA-256 을 적어 둡니다 (`sha256sum tetra-26.12.1.apk`).
-   2. 공개 저장소 `TETRA-ROBOT/.github` 에 태그 `android-v<버전>`(예: `android-v26.12.1`)으로 Release 를 만들고 그 APK 를 첨부합니다.
-      태그 앞에 `android-` 를 붙여 다른 제품의 태그와 겹치지 않게 합니다. 본문에는 새로 된 것과 SHA-256 을 적습니다.
-   3. 로그인하지 않은 상태로 받아 보고, SHA-256 이 1번과 같은지 확인합니다.
-      주소: `https://github.com/TETRA-ROBOT/.github/releases/download/android-v<버전>/tetra-<버전>.apk`
+4. 로그인하지 않은 상태로 APK 를 받아 보고 SHA-256 을 적어 둡니다 (`sha256sum tetra-26.12.1.apk`). 이 저장소는 공개라 Releases 의 APK 를 누구나 받을 수 있습니다.
+   - 주소: `https://github.com/TETRA-ROBOT/TetraAndroid/releases/download/v<버전>/tetra-<버전>.apk`
+   - 앱의 GitHub 버튼은 `https://github.com/TETRA-ROBOT/TetraAndroid/releases/latest` 를 열어 늘 최신 릴리즈 APK 를 받게 합니다.
 5. 공개 최신 버전 목록(`TETRA-ROBOT/.github` 저장소의 `releases/latest.json`)의 `android` 항목만 새 버전으로 고칩니다.
    - `version`·`tag`(`v<버전>`)·`released_at`·`min_robot_api_level`·`notes`(ko·en)
-   - `apk_url` 에는 4번의 **공개 저장소** 주소를 적습니다 (TetraAndroid Releases 주소가 아님).
+   - `apk_url` 에는 4번의 주소를 적습니다.
    - 이 목록은 공개 저장소라 배포 노트에 고객명·내부 주소·비밀값을 쓰지 않습니다 (그 저장소의 `releases/README.md`).
    - 고친 뒤 JSON 이 깨지지 않았는지 확인합니다: `python3 -m json.tool releases/latest.json`
+
+---
+
+## 라이선스
+
+[Apache License 2.0](LICENSE) 을 따릅니다. Copyright 2023-2026 TETRA-ROBOT.
