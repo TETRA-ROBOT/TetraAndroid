@@ -12,16 +12,56 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
+        <!-- USB·블루투스 연결 상태 한 줄. 와이파이로 접속한 웹 화면에서는 숨긴다 (link/LinkScreen) -->
+        <LinearLayout
+            android:id="@+id/link_status_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_alignParentTop="true"
+            android:background="?attr/colorSurface"
+            android:gravity="center_vertical"
+            android:minHeight="28dp"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp">
+
+            <View
+                android:id="@+id/link_status_dot"
+                android:layout_width="10dp"
+                android:layout_height="10dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/link_status_dot" />
+
+            <TextView
+                android:id="@+id/tv_link_status"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/on_background"
+                android:textSize="13sp" />
+
+            <ProgressBar
+                android:id="@+id/link_page_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:max="100"
+                android:visibility="gone" />
+        </LinearLayout>
+
         <WebView
             android:id="@+id/xmlWebView"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent"
+            android:layout_below="@id/link_status_bar" />
 
         <!-- 웹 관제가 연 새 창(멀티관제의 로봇 화면 등). 웹뷰는 코드에서 넣음 -->
         <LinearLayout
             android:id="@+id/popup_section"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:layout_below="@id/link_status_bar"
             android:background="?attr/colorSurface"
             android:clickable="true"
             android:focusable="true"
@@ -66,10 +106,81 @@
                 android:layout_weight="1" />
         </LinearLayout>
 
+        <!-- 끊긴 동안 웹 화면을 덮어 조작을 막는다. 아래 화면은 새로고침하지 않고 그대로 둔다 -->
+        <ScrollView
+            android:id="@+id/link_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_below="@id/link_status_bar"
+            android:background="@color/link_overlay"
+            android:clickable="true"
+            android:fillViewport="true"
+            android:focusable="true"
+            android:focusableInTouchMode="true"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="24dp">
+
+                <TextView
+                    android:id="@+id/tv_link_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:textColor="@color/on_background"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_link_message"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center"
+                    android:textColor="@color/on_background"
+                    android:textSize="16sp" />
+
+                <ProgressBar
+                    android:id="@+id/link_busy"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_link_action"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:textAllCaps="false" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_link_robots"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/link_open_robots"
+                    android:textAllCaps="false" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_link_wifi"
+                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/link_use_wifi"
+                    android:textAllCaps="false" />
+            </LinearLayout>
+        </ScrollView>
+
         <RelativeLayout
             android:id="@+id/ip_section"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:layout_below="@id/link_status_bar"
             android:background="?attr/colorSurface">
 
             <LinearLayout
@@ -297,6 +408,16 @@
                     android:layout_marginStart="9dp"
                     android:layout_marginEnd="9dp"
                     android:text="@string/ip_connect" />
+
+                <Button
+                    android:id="@+id/btn_link"
+                    style="?android:attr/buttonStyleSmall"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="9dp"
+                    android:layout_marginEnd="9dp"
+                    android:text="@string/link_button" />
 
                 <Button
                     android:id="@+id/btn_joystick"

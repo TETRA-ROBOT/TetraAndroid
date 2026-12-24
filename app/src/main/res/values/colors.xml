@@ -11,4 +11,8 @@
     <color name="on_surface">#666666</color>
     <color name="tutorial_balloon_bg">#E600C896</color> <!-- 90% Mint -->
     <color name="emergency_stop">#D32F2F</color> <!-- 테마와 무관하게 항상 빨강 -->
+    <!-- 연결이 끊긴 동안 웹 화면을 덮는 색과 상태 점 -->
+    <color name="link_overlay">#EBFFFFFF</color>
+    <color name="link_ok">#2E7D32</color>
+    <color name="link_busy">#F9A825</color>
 </resources>

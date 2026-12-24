@@ -7,6 +7,10 @@
 - 입력한 주소가 싱글관제(`GET /info`)가 아니면 멀티관제(TetraFleetManagement, `GET /api/health`)인지 확인해 같은 웹뷰로 열기
 - 웹 관제의 파일 내려받기(멀티관제 CSV·백업 등 `blob:` 링크 포함)를 휴대폰 다운로드 폴더에 저장
 - 웹 관제가 연 새 창(멀티관제의 로봇 화면 열기 등)을 앱 안의 팝업 화면으로 표시
+- USB 케이블이나 블루투스로 로봇 웹 관제 열기 (와이파이·테더링·USB 디버깅 없이)
+  - 로봇에 케이블을 꽂으면 앱이 뜬다 (안드로이드 액세서리 모드). 케이블이 없으면 첫 화면의 "USB·블루투스" 에서 등록한 로봇에 클래식 블루투스(RFCOMM)로 붙는다. 우선순위는 USB > 블루투스 > 와이파이
+  - 웹뷰는 앱 안의 중계 서버 `http://127.0.0.1:18080` 을 열고, 중계 서버가 TCP 연결마다 스트림 하나를 만들어 줄 하나에 싣는다 (프레임 규격 판 1)
+  - 끊기면 3 초 안에 화면을 덮고 열린 소켓을 모두 닫는다. 이어지면 새로고침 없이 이어 쓰고, 다른 로봇이면 (`GET /info` 로 확인) 처음부터 다시 연다
 - 멀티관제·싱글관제 웹의 알림을 휴대폰 알림으로 받기 (설정 → 웹 관제 알림 받기)
   - 앱이 관제 서버와 Socket.IO 연결을 계속 잡고 있다가 알림을 띄운다. 서버를 고칠 필요가 없고 인터넷(FCM)도 필요 없다. 휴대폰은 같은 네트워크(와이파이·VPN)에 있어야 한다
   - 멀티관제: 아이디·비밀번호로 로그인(`POST /api/auth/login`) 후 소켓 `fleet:alert`. 다시 붙으면 놓친 활성 알림(`GET /api/fleet/alerts`)도 띄운다. 해제·확인된 알림은 휴대폰에서도 지운다
@@ -35,7 +39,15 @@
 - TetraAPI.kt : 테트라 ROS 가 잘 구동하는지 확인
 - TetraChromeClient.kt : WebChromeClient 구현체(웹페이지에서 일어나는 액션들에 관한 콜백함수)
 - TetraWebViewClient.kt : WebViewClient 구현체(웹페이지를 로딩할때 생기는 콜백함수)
-- WebDownloadHelper.kt : 웹 관제에서 내려받은 파일을 다운로드 폴더에 저장
+- WebDownloadHelper.kt : 웹 관제에서 내려받은 파일을 다운로드 폴더에 저장 (`TetraAndroid` 자바스크립트 객체)
+- DownloadFile.kt : 다운로드 폴더에 이어 쓰는 파일 하나
+- link/ : USB·블루투스로 웹 관제 열기
+  - TunnelProtocol.kt · FrameParser.kt · TunnelSession.kt · LocalRelay.kt · RobotIdentity.kt : 프레임, 스트림·흐름 제어·끊김 판정, 중계 서버, 로봇 확인. 안드로이드 API 를 쓰지 않는다 (단위 시험 link/ 의 FrameParserTest · TunnelSessionTest · LocalRelayTest)
+  - Transport.kt : USB·블루투스가 다른 부분 (바이트를 읽고 쓰는 줄)
+  - LinkController.kt : 줄 고르기와 다시 잇기, 연결 상태
+  - LinkService.kt : 붙어 있는 동안 도는 포그라운드 서비스
+  - LinkScreen.kt : 상태 줄, 끊김 덮개, 웹 화면 열기
+  - RobotRegisterActivity.kt · LinkRobotStore.kt : 블루투스 로봇 등록·선택
 - JoystickActivity.kt : 웹 관제가 동작하지 않을 때 쓰는 비상용 조이스틱 조작 화면
 - JoystickView.kt : 원형 가상 조이스틱 뷰
 - RosBridgeClient.kt : 로봇 ROSBridge(ws://IP:9090)에 직접 연결해 `/cmd_vel`(geometry_msgs/msg/Twist) 발행

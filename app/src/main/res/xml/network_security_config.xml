@@ -6,6 +6,10 @@
             <certificates src="user" />
         </trust-anchors>
     </base-config>
+    <!-- USB·블루투스 중계 서버 (link/LocalRelay). 와이파이로는 로봇의 임의 IP 에 http 로 접속하므로 위 기본값도 열어 둔다 -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
     <debug-overrides>
         <trust-anchors>
             <certificates src="user" />

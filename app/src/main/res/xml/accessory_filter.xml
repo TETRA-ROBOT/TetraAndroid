@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 로봇 프로그램이 알리는 이름과 글자까지 같아야 한다 -->
+    <usb-accessory
+        manufacturer="TETRA"
+        model="TETRA Web Console" />
+</resources>

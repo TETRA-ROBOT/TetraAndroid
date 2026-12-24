@@ -10,4 +10,5 @@
     <color name="on_background">#FFFFFF</color>
     <color name="on_surface">#999999</color>
     <color name="tutorial_balloon_bg">#E6D32F2F</color> <!-- 90% Red -->
+    <color name="link_overlay">#EB333333</color>
 </resources>

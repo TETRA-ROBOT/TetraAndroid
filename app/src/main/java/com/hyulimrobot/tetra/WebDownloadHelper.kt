@@ -3,13 +3,11 @@ package com.hyulimrobot.tetra
 import android.Manifest
 import android.app.Activity
 import android.app.DownloadManager
-import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.Looper
-import android.provider.MediaStore
 import android.util.Base64
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
@@ -18,8 +16,8 @@ import android.webkit.URLUtil
 import android.webkit.WebView
 import android.widget.Toast
 import androidx.core.net.toUri
-import java.io.File
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -32,7 +30,9 @@ import java.util.concurrent.TimeUnit
 class WebDownloadHelper(
     private val activity: Activity,
     private val webView: WebView,
-    private val allowedOrigin: () -> String?
+    private val allowedOrigin: () -> String?,
+    /** 블루투스로 붙어 있어 큰 파일이 오래 걸리는지 */
+    private val isSlowLink: () -> Boolean = { false },
 ) : DownloadListener {
 
     override fun onDownloadStart(url: String, userAgent: String?, contentDisposition: String?, mimetype: String?, contentLength: Long) {
@@ -55,6 +55,7 @@ class WebDownloadHelper(
             }
             (activity.getSystemService(Activity.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
             toast(activity.getString(R.string.download_started, fileName))
+            noticeIfSlow()
         } catch (e: Exception) {
             LogUtil.e("download failed: ${e.localizedMessage}")
             toast(activity.getString(R.string.download_failed))
@@ -67,7 +68,6 @@ class WebDownloadHelper(
         if (!isTrustedPage()) return
         if (!ensureStoragePermission()) return
         val name = fileName.ifBlank { URLUtil.guessFileName(null, null, mimeType) }
-            .replace(Regex("[\\\\/:*?\"<>|]"), "_")
         try {
             val header = dataUrl.substringBefore(',')
             val body = dataUrl.substringAfter(',')
@@ -78,7 +78,14 @@ class WebDownloadHelper(
                 Uri.decode(body).toByteArray()
             }
             val mime = mimeType.ifBlank { header.removePrefix("data:").substringBefore(';').ifBlank { "application/octet-stream" } }
-            val savedName = writeToDownloads(name, mime, bytes)
+            val file = DownloadFile(activity, name, mime)
+            val savedName = try {
+                file.write(bytes)
+                file.finish()
+            } catch (e: Exception) {
+                file.cancel()
+                throw e
+            }
             toast(activity.getString(R.string.download_saved, savedName))
         } catch (e: Exception) {
             LogUtil.e("save download failed: ${e.localizedMessage}")
@@ -93,45 +100,59 @@ class WebDownloadHelper(
         toast(activity.getString(R.string.download_failed))
     }
 
-    private fun writeToDownloads(name: String, mime: String, bytes: ByteArray): String {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val resolver = activity.contentResolver
-            val values = ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, name)
-                put(MediaStore.Downloads.MIME_TYPE, mime)
-                put(MediaStore.Downloads.IS_PENDING, 1)
-            }
-            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                ?: throw IllegalStateException("MediaStore insert failed")
-            try {
-                resolver.openOutputStream(uri)?.use { it.write(bytes) }
-                    ?: throw IllegalStateException("openOutputStream failed")
-                values.clear()
-                values.put(MediaStore.Downloads.IS_PENDING, 0)
-                resolver.update(uri, values, null, null)
-            } catch (e: Exception) {
-                resolver.delete(uri, null, null)
-                throw e
-            }
-            // 같은 이름이 있으면 MediaStore 가 이름을 바꿔 저장하므로 실제 이름을 읽어 옴
-            resolver.query(uri, arrayOf(MediaStore.Downloads.DISPLAY_NAME), null, null, null)?.use {
-                if (it.moveToFirst()) return it.getString(0)
-            }
-            return name
-        }
+    // ---------- 나눠 받는 저장 (로봇 규격의 "파일 저장"). 예외를 던지면 웹 화면이 실패를 표시한다 ----------
 
-        @Suppress("DEPRECATION")
-        val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-        dir.mkdirs()
-        var file = File(dir, name)
-        var index = 1
-        while (file.exists()) {
-            file = File(dir, "${name.substringBeforeLast('.')} ($index)" +
-                (if (name.contains('.')) ".${name.substringAfterLast('.')}" else ""))
-            index++
+    private val files = HashMap<String, DownloadFile>()
+
+    /** 저장을 시작하고 번호를 돌려준다. 번호는 추측할 수 없어, 뒤의 호출은 번호만 확인한다 */
+    @JavascriptInterface
+    fun beginFile(name: String, mimeType: String): String {
+        check(isTrustedPage()) { "not allowed" }
+        check(ensureStoragePermission()) { "storage permission required" }
+        val file = DownloadFile(activity, name, mimeType)
+        val id = UUID.randomUUID().toString()
+        synchronized(files) { files[id] = file }
+        noticeIfSlow()
+        return id
+    }
+
+    @JavascriptInterface
+    fun appendFile(id: String, base64: String) {
+        val file = synchronized(files) { files[id] } ?: throw IllegalArgumentException("unknown file id")
+        try {
+            file.write(Base64.decode(base64, Base64.DEFAULT))
+        } catch (e: Exception) {
+            LogUtil.e("append download failed: ${e.localizedMessage}")
+            cancelFile(id)
+            throw e
         }
-        file.writeBytes(bytes)
-        return file.name
+    }
+
+    @JavascriptInterface
+    fun finishFile(id: String) {
+        val file = synchronized(files) { files.remove(id) } ?: throw IllegalArgumentException("unknown file id")
+        try {
+            toast(activity.getString(R.string.download_saved, file.finish()))
+        } catch (e: Exception) {
+            LogUtil.e("finish download failed: ${e.localizedMessage}")
+            file.cancel()
+            throw e
+        }
+    }
+
+    @JavascriptInterface
+    fun cancelFile(id: String) {
+        synchronized(files) { files.remove(id) }?.cancel()
+    }
+
+    /** 페이지가 사라져 더 올 것이 없는 파일을 지운다 */
+    fun cancelAll() {
+        val left = synchronized(files) { files.values.toList().also { files.clear() } }
+        left.forEach { it.cancel() }
+    }
+
+    private fun noticeIfSlow() {
+        if (isSlowLink()) toast(activity.getString(R.string.link_download_slow))
     }
 
     /** 지금 웹뷰에 열린 페이지가 앱이 연 웹 관제 주소와 같은 출처인지 */

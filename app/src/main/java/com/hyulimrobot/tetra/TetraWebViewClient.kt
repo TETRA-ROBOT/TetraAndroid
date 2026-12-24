@@ -9,12 +9,48 @@ import java.util.Locale
 
 
 class TetraWebViewClient(
-        private val context: Context
+        private val context: Context,
+        private val linkHost: LinkHost
     ) : WebViewClient() {
     private var clearHistory = false
 
+    /** USB·블루투스로 연 화면 (link/LinkScreen) */
+    interface LinkHost {
+        /** USB·블루투스 화면이면 그 주소, 와이파이 화면이면 null */
+        fun linkOrigin(): String?
+        /** 로봇 화면을 다른 곳으로 옮기지 않고 외부 브라우저로 연다 */
+        fun openExternal(view: WebView, url: String)
+        fun onPageStarted(view: WebView, url: String?)
+        fun onPageFinished(view: WebView, url: String?)
+        fun onMainFrameError(view: WebView, url: String)
+    }
+
+    /** USB·블루투스 화면에서의 이동. 인터넷 연결과 상관없이 같은 출처만 이 웹뷰에서 연다 */
+    private fun overrideLinkUrl(view: WebView, request: WebResourceRequest, origin: String): Boolean {
+        if (!request.isForMainFrame) return false
+        val url = request.url.toString()
+        return when (request.url.scheme?.lowercase(Locale.ROOT)) {
+            "http", "https" -> {
+                if (WebDownloadHelper.originOf(url) == origin) return false
+                linkHost.openExternal(view, url)
+                true
+            }
+            "about", "blob" -> false
+            else -> {
+                try {
+                    sendIntent(url)
+                } catch (e: Exception) {
+                    LogUtil.w("no app for $url: $e")
+                }
+                true
+            }
+        }
+    }
+
     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
         val url = request?.url.toString()
+        val linkOrigin = linkHost.linkOrigin()
+        if (linkOrigin != null && view != null && request != null) return overrideLinkUrl(view, request, linkOrigin)
         try{
             LogUtil.w("shouldOverrideUrlLoading >> $url")
             val intent = Intent(Intent.ACTION_VIEW)
@@ -62,17 +98,20 @@ class TetraWebViewClient(
         if (errorCode == ERROR_UNSUPPORTED_SCHEME) {
             sendIntent(failingUrl)
         }
+        if (view != null && request?.isForMainFrame == true) linkHost.onMainFrameError(view, failingUrl)
     }
 
     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
         super.onPageStarted(view, url, favicon)
         LogUtil.w("onPageStarted >> $url")
+        if (view != null) linkHost.onPageStarted(view, url)
     }
 
     override fun onPageFinished(view: WebView?, url: String?) {
         super.onPageFinished(view, url)
         LogUtil.w("onPageFinished >> $url")
         view?.evaluateJavascript(WebDownloadHelper.INJECT_SCRIPT, null)
+        if (view != null) linkHost.onPageFinished(view, url)
         if (clearHistory) {
             view?.clearHistory()
             clearHistory = false

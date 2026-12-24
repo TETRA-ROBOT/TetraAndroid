@@ -6,6 +6,7 @@ import android.content.*
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.hardware.usb.UsbManager
 import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -24,6 +25,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.widget.*
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatDelegate
 import com.hyulimrobot.tetra.databinding.ActivityMainBinding
@@ -47,18 +49,26 @@ import androidx.lifecycle.lifecycleScope
 import com.hyulimrobot.tetra.alert.AlertMonitorService
 import com.hyulimrobot.tetra.alert.AlertSettingsActivity
 import com.hyulimrobot.tetra.board.BoardTestActivity
+import com.hyulimrobot.tetra.link.LinkController
+import com.hyulimrobot.tetra.link.LinkScreen
 import com.hyulimrobot.tetra.update.AppUpdater
 import com.google.android.material.snackbar.Snackbar
 import androidx.lifecycle.withResumed
 
 // R import is not needed if package is same
 
-class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
+class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost, TetraWebViewClient.LinkHost, LinkScreen.Host {
     private lateinit var _binding: ActivityMainBinding
     private val binding get() = _binding
 
     private lateinit var tetraChromeClient: TetraChromeClient
     private val popupWebViews = ArrayList<WebView>()
+    private val downloadHelpers = HashMap<WebView, WebDownloadHelper>()
+    /** USB·블루투스로 연 웹 화면과 연결 상태 */
+    private lateinit var linkScreen: LinkScreen
+    private val fileChooser = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        tetraChromeClient.onFileChosen(if (result.resultCode == RESULT_OK) result.data else null)
+    }
 
     private var ipScanDialog: AlertDialog? = null
     private var savedIpListDialog: SavedServerListDialog? = null
@@ -74,6 +84,7 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
     private var healthCheckCall: Call<RobotInfo>? = null
     private var fleetCheckCall: Call<FleetHealth>? = null
     private var autoConnectCall: Call<RobotInfo>? = null
+    private var connectingDialog: AlertDialog? = null
     private var autoConnectTried = false
     // 앱이 연 웹 관제 주소(scheme://host:port). 이 주소의 페이지만 파일 저장(WebDownloadHelper)을 부를 수 있다
     @Volatile private var webOrigin: String? = null
@@ -105,13 +116,19 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
         _binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        checkLocationPermission()
+        LinkController.start(this)
+        // USB·블루투스로 쓰는 태블릿에서는 와이파이용 위치 권한·위치 설정 화면이 로봇 화면을 가리지 않게 한다
+        val preferLink = LinkController.hasAccessory() || LinkController.robots.last() != null
+        if (!preferLink) checkLocationPermission()
 
         initOrientation()
 
         setupIpConnectionView()
 
         initWebView()
+
+        linkScreen = LinkScreen(this, binding, this)
+        linkScreen.attach()
 
         applyWindowInsets()
 
@@ -121,9 +138,15 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
         // 테마/언어 변경으로 재생성된 경우에는 자동 접속하지 않음
         if (savedInstanceState == null) {
             // 알림을 눌러 열었으면 그 서버 화면으로 바로 간다
-            if (!openUrlFromIntent(intent)) tryAutoConnect()
+            if (!openUrlFromIntent(intent)) {
+                // 우선순위: USB > 블루투스 > 와이파이
+                LinkController.activate()
+                if (!preferLink) tryAutoConnect()
+            }
             // 자동 업데이트를 켜 두었으면 앱을 열 때마다 GitHub 최신 릴리즈를 확인한다
             if (PreferenceHelper.getAutoUpdate(this)) checkForUpdate(manual = false)
+        } else if (!LinkController.active) {
+            LinkController.activate()
         }
 
         val onBackPressedCallback = object : OnBackPressedCallback(true) {
@@ -131,10 +154,14 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
                 val popup = popupWebViews.lastOrNull()
                 if (popup != null && binding.popupSection.isVisible) {
                     if (popup.canGoBack()) popup.goBack() else closePopupWindow(popup)
+                } else if (linkScreen.isShowing) {
+                    // 덮개가 덮인 동안에는 아래 웹 화면을 움직이지 않는다
+                    if (!binding.linkOverlay.isVisible && binding.xmlWebView.canGoBack()) binding.xmlWebView.goBack() else confirmExit()
                 } else if (binding.xmlWebView.canGoBack()) {
                     binding.xmlWebView.goBack()
                 } else if (binding.ipSection.isGone) {
                     binding.ipSection.visibility = View.VISIBLE
+                    binding.linkStatusBar.visibility = View.VISIBLE
                 } else {
                     isEnabled = false
                     onBackPressedDispatcher.onBackPressed()
@@ -146,7 +173,118 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // 앱이 떠 있을 때 케이블을 꽂았다
+        if (intent.action == UsbManager.ACTION_USB_ACCESSORY_ATTACHED) {
+            cancelWifiAttempts()
+            LinkController.activate()
+            return
+        }
         openUrlFromIntent(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        LinkController.setVisible(true)
+    }
+
+    override fun onStop() {
+        LinkController.setVisible(false)
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        linkScreen.detach()
+        tetraChromeClient.onFileChosen(null)
+        downloadHelpers.values.forEach { it.cancelAll() }
+        // 화면이 사라진 뒤에도 페이지가 살아 로봇에 붙어 있지 않게 한다
+        (popupWebViews + binding.xmlWebView).forEach {
+            (it.parent as? ViewGroup)?.removeView(it)
+            it.destroy()
+        }
+        popupWebViews.clear()
+        super.onDestroy()
+    }
+
+    private fun cancelWifiAttempts() {
+        autoConnectCall?.cancel()
+        autoConnectCall = null
+        healthCheckCall?.cancel()
+        healthCheckCall = null
+        fleetCheckCall?.cancel()
+        fleetCheckCall = null
+        connectingDialog?.dismiss()
+    }
+
+    private fun confirmExit() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.link_exit_title)
+            .setMessage(R.string.link_exit_message)
+            .setPositiveButton(R.string.link_exit_ok) { _, _ ->
+                LinkController.deactivate()
+                finish()
+            }
+            .setNeutralButton(R.string.link_use_wifi) { _, _ -> showWifiScreen() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    // ---------- USB·블루투스 화면 (link/LinkScreen) ----------
+
+    override fun onLinkPageDiscarded() {
+        popupWebViews.toList().forEach { closePopupWindow(it) }
+        downloadHelpers.values.forEach { it.cancelAll() }
+    }
+
+    override fun onLinkOrigin(origin: String) {
+        webOrigin = origin
+    }
+
+    override fun showWifiScreen() {
+        onLinkPageDiscarded()
+        linkScreen.leaveToWifiScreen()
+        webOrigin = null
+        binding.ipSection.visibility = View.VISIBLE
+        checkLocationPermission()
+    }
+
+    override fun linkOrigin(): String? = linkScreen.origin
+
+    override fun openExternal(view: WebView, url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, getString(R.string.browser_not_found), Toast.LENGTH_SHORT).show()
+        }
+        // 외부 주소를 열려고 만든 빈 새 창은 남기지 않는다
+        if (view !== binding.xmlWebView && !view.canGoBack() && (view.url == null || view.url == "about:blank" || view.url == url)) {
+            view.post { closePopupWindow(view) }
+        }
+    }
+
+    override fun onPageStarted(view: WebView, url: String?) {
+        if (view === binding.xmlWebView) linkScreen.onPageStarted(url)
+    }
+
+    override fun onPageFinished(view: WebView, url: String?) {
+        if (view === binding.xmlWebView) linkScreen.onPageFinished(url)
+    }
+
+    override fun onMainFrameError(view: WebView, url: String) {
+        if (view === binding.xmlWebView) linkScreen.onMainFrameError(url)
+    }
+
+    override fun onLoadProgress(window: WebView, percent: Int) {
+        if (window === binding.xmlWebView) linkScreen.onProgress(percent)
+    }
+
+    override fun isLeavingPage(): Boolean = linkScreen.isBlanking
+
+    override fun openFileChooser(intent: Intent): Boolean = try {
+        fileChooser.launch(intent)
+        true
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(this, getString(R.string.file_chooser_not_found), Toast.LENGTH_SHORT).show()
+        false
     }
 
     /** 알림이 넘겨준 주소(EXTRA_OPEN_URL)를 웹뷰로 연다. 열었으면 true */
@@ -160,6 +298,7 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
         autoConnectTried = true
         // 같은 알림으로 다시 열리지 않게 (화면 회전 등)
         setIntent(Intent(this, MainActivity::class.java))
+        linkScreen.leave()
         webOrigin = WebDownloadHelper.originOf(url)
         binding.xmlWebView.loadUrl(url)
         binding.ipSection.visibility = View.GONE
@@ -405,6 +544,7 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
         val useHttps = PreferenceHelper.getUseHttps(this)
         val protocol = if (useHttps) "https" else "http"
         val url = "$protocol://$ip:$port"
+        linkScreen.leave()
         webOrigin = WebDownloadHelper.originOf(url)
         binding.xmlWebView.loadUrl(url)
         binding.ipSection.visibility = View.GONE
@@ -454,6 +594,7 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
         autoConnectCall = null
 
         val loading = setProgressDialog(this, getString(R.string.connecting_server, "$ip:$port"))
+        connectingDialog = loading
         loading.show()
 
         val useHttps = PreferenceHelper.getUseHttps(this)
@@ -769,6 +910,7 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
     override fun closePopupWindow(window: WebView) {
         if (!popupWebViews.remove(window)) return
         binding.popupWebContainer.removeView(window)
+        downloadHelpers.remove(window)?.cancelAll()
         window.destroy()
         val top = popupWebViews.lastOrNull()
         if (top == null) {
@@ -793,9 +935,12 @@ class MainActivity : AppCompatActivity(), TetraChromeClient.WindowHost {
             scrollBarStyle = WebView.SCROLLBARS_OUTSIDE_OVERLAY
             isScrollbarFadingEnabled = true
             webChromeClient = tetraChromeClient
-            webViewClient = TetraWebViewClient(this@MainActivity)
+            webViewClient = TetraWebViewClient(this@MainActivity, this@MainActivity)
             // 웹 관제의 파일 내려받기(CSV·백업 등)를 다운로드 폴더에 저장
-            val downloadHelper = WebDownloadHelper(this@MainActivity, this) { webOrigin }
+            val downloadHelper = WebDownloadHelper(this@MainActivity, this, { webOrigin }) {
+                linkScreen.origin != null && LinkController.state.kind == LinkController.Kind.BLUETOOTH
+            }
+            downloadHelpers[this] = downloadHelper
             setDownloadListener(downloadHelper)
             addJavascriptInterface(downloadHelper, WebDownloadHelper.JS_INTERFACE_NAME)
             settings.apply {
